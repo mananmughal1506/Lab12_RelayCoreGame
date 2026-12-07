@@ -1,5 +1,6 @@
 #include <cmath>
 #include <memory>
+#include <optional>
 #include <string>
 
 #include "generator.hpp"
@@ -22,7 +23,10 @@ constexpr float boardArea = 556.0f;
 constexpr float tileGap = 4.0f;
 
 const Rectangle missionCard{688, 80, 568, 150};
-const Rectangle guideCard{688, 242, 568, 494};
+const Rectangle ordersCard{688, 242, 568, 220};
+const Rectangle guideCard{688, 474, 568, 262};
+const Rectangle waitButton{708, 412, 110, 36};
+const Rectangle clearButton{828, 412, 130, 36};
 
 const Rectangle fixedButton{760, 21, 120, 38};
 const Rectangle seedField{892, 21, 150, 38};
@@ -137,15 +141,19 @@ float drawChip(float x, float y, const std::string& label, Color dot) {
 
 // ---------------------------------------------------------------- app state
 
-// One loaded map: its fixed board and the shared simulation that holds the moving state.
+// One loaded map: its fixed board, the player's editable plans, and the shared
+// simulation that holds the moving state. The planner keeps a pointer to the
+// board, so a Mission is never copied or moved (it lives behind a unique_ptr).
 struct Mission {
-    explicit Mission(const Level& level) : board(level), sim(level) {}
+    explicit Mission(const Level& level) : board(level), planner(board), sim(level) {}
     Board board;
+    Planner planner;
     Simulation sim;
 };
 
 struct App {
     std::unique_ptr<Mission> mission;
+    std::optional<RobotId> selected;
     std::string mapLabel;
     std::string seedText = "2026";
     bool seedFocused = false;
@@ -175,9 +183,11 @@ void setMessage(App& app, const std::string& message, bool error = false) {
     app.messageIsError = error;
 }
 
+// Switching levels starts from a fresh Mission, which clears the old plans.
 void loadLevel(App& app, const Level& level, const std::string& label) {
     app.mission = std::make_unique<Mission>(level);
     app.mapLabel = label;
+    app.selected.reset();
 }
 
 void loadFixed(App& app) {
@@ -212,6 +222,74 @@ void handleMapControls(App& app) {
     }
     if (IsKeyPressed(KEY_BACKSPACE) && !app.seedText.empty()) app.seedText.pop_back();
     if (IsKeyPressed(KEY_ENTER)) generateFromSeed(app);
+}
+
+// The tile under a point, or nothing when the point is outside the board.
+std::optional<Cell> cellAt(const Board& board, Vector2 point) {
+    const float size = tileSize(board);
+    const Rectangle bounds{boardLeft, boardTop, size * board.cols(), size * board.rows()};
+    if (!CheckCollisionPointRec(point, bounds)) return std::nullopt;
+    // Subtract the board origin, divide by the tile size, round down.
+    const int col = static_cast<int>(std::floor((point.x - boardLeft) / size));
+    const int row = static_cast<int>(std::floor((point.y - boardTop) / size));
+    const Cell cell{row, col};
+    if (!board.inBounds(cell)) return std::nullopt; // guards the far edge after rounding
+    return cell;
+}
+
+std::optional<RobotId> robotAt(const Simulation& sim, Cell cell) {
+    for (RobotId robot : allRobots) {
+        if (sim.robot(robot) == cell) return robot;
+    }
+    return std::nullopt;
+}
+
+Rectangle orderRow(int index) {
+    return {ordersCard.x + 12, ordersCard.y + 44 + index * 40.0f, ordersCard.width - 24, 36};
+}
+
+void selectRobot(App& app, RobotId robot) {
+    app.selected = robot;
+    setMessage(app, robotName(robot) + " selected. Click a destination to add its route.");
+}
+
+void appendRouteTo(App& app, Cell destination) {
+    Mission& mission = *app.mission;
+    const RobotId robot = *app.selected;
+    if (mission.planner.appendRoute(robot, destination)) {
+        setMessage(app, robotName(robot) + " route extended to " + cellName(destination) + ".");
+        return;
+    }
+    const char* why = mission.board.isWall(destination) ? " is a wall" : " cannot be reached";
+    setMessage(app, cellName(destination) + why + ". Plan unchanged.", true);
+}
+
+void handlePlanning(App& app) {
+    Mission& mission = *app.mission;
+    for (RobotId robot : allRobots) {
+        if (clicked(orderRow(static_cast<int>(robot)))) selectRobot(app, robot);
+    }
+    if (app.selected && (clicked(waitButton) || IsKeyPressed(KEY_W))) {
+        mission.planner.appendWait(*app.selected);
+        setMessage(app, robotName(*app.selected) + " will wait one tick.");
+    }
+    if (app.selected && clicked(clearButton)) {
+        mission.planner.clear(*app.selected);
+        setMessage(app, robotName(*app.selected) + " plan cleared.");
+    }
+
+    if (!IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) return;
+    const std::optional<Cell> cell = cellAt(mission.board, GetMousePosition());
+    if (!cell) return; // clicks outside the board never pick a destination
+    const std::optional<RobotId> robot = robotAt(mission.sim, *cell);
+    if (robot && robot != app.selected) {
+        selectRobot(app, *robot);
+    } else if (app.selected) {
+        // Includes the selected robot's own tile, so the Engineer can plan a return to A2.
+        appendRouteTo(app, *cell);
+    } else {
+        setMessage(app, "Select a robot first: click E, S or R.", true);
+    }
 }
 
 // ---------------------------------------------------------------- drawing
@@ -429,16 +507,108 @@ void drawGuide(float x, float y) {
         {2, "Runner", "Entering the core tile collects the core.", "Reaching the exit while carrying it wins."},
     };
     for (int i = 0; i < 3; ++i) {
-        const float top = y + 50 + i * 88;
-        DrawCircleV({x + 34, top + 22}, 16, robotColors[rows[i].robot]);
-        drawTextCentered(std::string(1, rows[i].title[0]), {x + 34, top + 22}, 16, WHITE, true);
-        drawText(rows[i].title, x + 64, top, 18, textColor, true);
-        drawText(rows[i].line1, x + 64, top + 26, 16, mutedColor);
-        drawText(rows[i].line2, x + 64, top + 48, 16, mutedColor);
+        const float top = y + 46 + i * 70;
+        DrawCircleV({x + 34, top + 20}, 14, robotColors[rows[i].robot]);
+        drawTextCentered(std::string(1, rows[i].title[0]), {x + 34, top + 20}, 14, WHITE, true);
+        drawText(rows[i].title, x + 60, top, 16, textColor, true);
+        drawText(rows[i].line1, x + 60, top + 22, 14, mutedColor);
+        drawText(rows[i].line2, x + 60, top + 40, 14, mutedColor);
     }
-    drawText("Each tick every robot takes one action: move one square or wait.", x + 20, y + 330, 16, mutedColor);
-    drawText("Walls, robots and the cart block entry. Deliver by the end of tick 12.", x + 20, y + 354, 16,
-             mutedColor);
+}
+
+// Each robot's planned route as a line through its Move targets, offset a little
+// per robot so overlapping routes stay readable.
+void drawRoutes(const App& app) {
+    const Mission& mission = *app.mission;
+    const Board& board = mission.board;
+    const float s = tileRect(board, Cell{0, 0}).width;
+    for (RobotId robot : allRobots) {
+        const int i = static_cast<int>(robot);
+        const Vector2 offset{(i - 1) * s * 0.08f, (i - 1) * s * 0.08f};
+        const Color color = robotColors[i];
+        const bool active = app.selected && *app.selected == robot;
+        Vector2 previous = tileCenter(board, robotStart(board.level(), robot));
+        previous = {previous.x + offset.x, previous.y + offset.y};
+        int step = 0;
+        for (const Command& command : mission.planner.commands(robot)) {
+            if (!command) continue;
+            Vector2 next = tileCenter(board, *command);
+            next = {next.x + offset.x, next.y + offset.y};
+            DrawLineEx(previous, next, active ? 5.0f : 3.5f, withAlpha(color, active ? 0.95f : 0.6f));
+            DrawCircleV(next, active ? 6.0f : 4.5f, color);
+            previous = next;
+            ++step;
+        }
+        if (step > 0) DrawRing(previous, s * 0.11f, s * 0.11f + 3, 0, 360, 32, color); // planned endpoint
+    }
+}
+
+// Highlights the selected robot and previews the BFS route to the hovered tile.
+void drawSelection(const App& app) {
+    if (!app.selected) return;
+    const Mission& mission = *app.mission;
+    const Board& board = mission.board;
+    const int i = static_cast<int>(*app.selected);
+    const float s = tileRect(board, Cell{0, 0}).width;
+    const float pulse = 0.5f + 0.5f * std::sin(static_cast<float>(GetTime()) * 5);
+
+    const Rectangle home = tileRect(board, mission.sim.robot(*app.selected));
+    roundedOutline({home.x - 2, home.y - 2, home.width + 4, home.height + 4}, 10, 3, withAlpha(robotColors[i], 0.6f + 0.4f * pulse));
+
+    const std::optional<Cell> hover = cellAt(board, GetMousePosition());
+    if (!hover) return;
+    const std::optional<RobotId> under = robotAt(mission.sim, *hover);
+    if (under && under != app.selected) return; // that click would select another robot
+    const Rectangle target = tileRect(board, *hover);
+    const auto preview = findPath(board, mission.planner.plannedEnd(*app.selected), *hover);
+    if (!preview) {
+        roundedOutline(target, 8, 2, withAlpha(gateClosedColor, 0.8f));
+        return;
+    }
+    for (Cell cell : *preview) {
+        DrawCircleV(tileCenter(board, cell), s * 0.05f, withAlpha(robotColors[i], 0.45f));
+    }
+    roundedOutline(target, 8, 2, withAlpha(robotColors[i], 0.9f));
+}
+
+void drawOrders(const App& app) {
+    const Mission& mission = *app.mission;
+    drawCard(ordersCard, "ORDERS");
+    drawText("Click a robot, then a destination. W adds a wait.", ordersCard.x + 120, ordersCard.y + 15, 13, mutedColor);
+
+    for (RobotId robot : allRobots) {
+        const int i = static_cast<int>(robot);
+        const Rectangle row = orderRow(i);
+        const bool active = app.selected && *app.selected == robot;
+        roundedRect(row, 9, active ? Color{36, 42, 60, 255} : (hovered(row) ? Color{32, 36, 47, 255} : Color{30, 33, 43, 255}));
+        if (active) roundedOutline(row, 9, 2, robotColors[i]);
+        DrawCircleV({row.x + 20, row.y + row.height / 2}, 8, robotColors[i]);
+        drawText(robotName(robot), row.x + 36, row.y + 8, 16, textColor, true);
+
+        // One chip per command; if they do not fit, the tail is summarised.
+        const std::vector<Command>& commands = mission.planner.commands(robot);
+        float x = row.x + 130;
+        const float right = row.x + row.width - 12;
+        if (commands.empty()) drawText("no orders: stays put", x, row.y + 9, 14, mutedColor);
+        for (size_t c = 0; c < commands.size(); ++c) {
+            const std::string label = commands[c] ? cellName(*commands[c]) : "Wait";
+            const float w = textWidth(label, 13, true) + 16;
+            if (x + w > right - 40 && c + 1 < commands.size()) {
+                drawText("+" + std::to_string(commands.size() - c), x + 4, row.y + 9, 14, mutedColor, true);
+                break;
+            }
+            const Color tint = commands[c] ? robotColors[i] : mutedColor;
+            roundedRect({x, row.y + 7, w, 22}, 6, withAlpha(tint, 0.22f));
+            drawText(label, x + 8, row.y + 10, 13, commands[c] ? textColor : mutedColor, true);
+            x += w + 5;
+        }
+    }
+
+    const bool canEdit = app.selected.has_value();
+    drawButton(waitButton, "Wait", false, canEdit);
+    drawButton(clearButton, "Clear plan", false, canEdit);
+    const std::string hint = app.selected ? "Editing " + robotName(*app.selected) : "No robot selected";
+    drawText(hint, clearButton.x + clearButton.width + 16, clearButton.y + 10, 14, mutedColor, true);
 }
 
 // The latest message sits in the header between the title and the map controls,
@@ -478,6 +648,7 @@ void drawMessage(const App& app) {
 
 int main() {
     SetConfigFlags(FLAG_MSAA_4X_HINT | FLAG_WINDOW_HIGHDPI);
+    SetTraceLogLevel(LOG_WARNING);
     InitWindow(screenWidth, screenHeight, "Core Relay");
     SetTargetFPS(60);
     loadFonts();
@@ -487,14 +658,18 @@ int main() {
 
     while (!WindowShouldClose()) {
         handleMapControls(app);
+        handlePlanning(app);
 
         BeginDrawing();
         ClearBackground(bgColor);
         drawHeader(app);
         drawBoard(app);
+        drawSelection(app);
+        drawRoutes(app);
         drawCart(*app.mission);
         drawRobots(*app.mission);
         drawMission(app);
+        drawOrders(app);
         drawGuide(guideCard.x, guideCard.y);
         drawMessage(app);
         EndDrawing();
