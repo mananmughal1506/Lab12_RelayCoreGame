@@ -9,7 +9,7 @@ target_include_directories(relay_support PUBLIC include)
 target_compile_features(relay_support PUBLIC cxx_std_17)
 
 # Simulation code stays independent of raylib so console checks and the window share it.
-add_library(relay_core STATIC src/board.cpp src/plan.cpp)
+add_library(relay_core STATIC src/board.cpp src/plan.cpp src/simulation.cpp)
 target_link_libraries(relay_core PUBLIC relay_support)
 
 enable_testing()
@@ -19,6 +19,9 @@ add_test(NAME relay_tests COMMAND relay_tests)
 add_executable(task2_tests tests/test_task2.cpp)
 target_link_libraries(task2_tests PRIVATE relay_core)
 add_test(NAME task2_tests COMMAND task2_tests)
+add_executable(task3_tests tests/test_task3.cpp)
+target_link_libraries(task3_tests PRIVATE relay_core)
+add_test(NAME task3_tests COMMAND task3_tests)
 
 if(RELAY_BUILD_WINDOW)
     if(RELAY_RAYLIB_SOURCE_DIR)
