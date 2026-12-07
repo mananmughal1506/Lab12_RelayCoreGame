@@ -27,16 +27,18 @@ std::string outcomeText(Outcome outcome) {
 std::string formatReport(const TickReport& report) {
     std::ostringstream out;
     for (const ActorEvent& event : report.events) {
+        const bool cart = event.actor == Actor::Cart; // The cart has no command queue.
         out << "Tick " << report.tick << " | " << actorName(event.actor) << " at " << cellName(event.from)
             << " | ";
         switch (event.action) {
         case Action::Moved:
             out << "moves to " << cellName(*event.target);
             if (!event.effect.empty()) out << ", " << event.effect;
-            out << " | Move removed";
+            if (!cart) out << " | Move removed";
             break;
         case Action::Blocked:
-            out << cellName(*event.target) << " blocked by " << event.reason << " | Move retained";
+            out << cellName(*event.target) << " blocked by " << event.reason
+                << (cart ? " | stays" : " | Move retained");
             break;
         case Action::Waited:
             out << "waits | Wait removed";

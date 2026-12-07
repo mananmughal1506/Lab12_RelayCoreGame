@@ -1,0 +1,235 @@
+
+==== 1. Successful plan ====
+  Engineer: B2 -> Wait -> Wait -> A2
+  Scout: B4
+  Runner: B3 -> C3 -> D3 -> E3
+Tick 1 | Engineer at A2 | moves to B2, opens gate | Move removed
+Tick 1 | Scout at A4 | moves to B4, freezes cart at E4 | Move removed
+Tick 1 | Runner at A3 | moves to B3 | Move removed
+Tick 1 | Cart at E4 | frozen, stays
+Tick 1 | Gate open | Core not collected | Cart at E4 (frozen) | Result Running
+Tick 2 | Engineer at B2 | waits | Wait removed
+Tick 2 | Scout at B4 | queue empty, stays
+Tick 2 | Runner at B3 | moves to C3 | Move removed
+Tick 2 | Cart at E4 | frozen, stays
+Tick 2 | Gate open | Core not collected | Cart at E4 (frozen) | Result Running
+Tick 3 | Engineer at B2 | waits | Wait removed
+Tick 3 | Scout at B4 | queue empty, stays
+Tick 3 | Runner at C3 | moves to D3, collects core | Move removed
+Tick 3 | Cart at E4 | frozen, stays
+Tick 3 | Gate open | Core carried by Runner | Cart at E4 (frozen) | Result Running
+Tick 4 | Engineer at B2 | moves to A2, closes gate | Move removed
+Tick 4 | Scout at B4 | queue empty, stays
+Tick 4 | Runner at D3 | moves to E3, delivers core | Move removed
+Tick 4 | Gate closed | Core carried by Runner | Cart at E4 (frozen) | Result Won
+[PASS] Reference plan
+       Expected: Runner delivers at E3 on tick 4
+       Observed: Won on tick 4
+
+==== 2. Broken plan: both Engineer waits removed ====
+  Engineer: B2 -> A2
+  Scout: B4
+  Runner: B3 -> C3 -> D3 -> E3
+Tick 1 | Engineer at A2 | moves to B2, opens gate | Move removed
+Tick 1 | Scout at A4 | moves to B4, freezes cart at E4 | Move removed
+Tick 1 | Runner at A3 | moves to B3 | Move removed
+Tick 1 | Cart at E4 | frozen, stays
+Tick 1 | Gate open | Core not collected | Cart at E4 (frozen) | Result Running
+Tick 2 | Engineer at B2 | moves to A2, closes gate | Move removed
+Tick 2 | Scout at B4 | queue empty, stays
+Tick 2 | Runner at B3 | C3 blocked by closed gate | Move retained
+Tick 2 | Cart at E4 | frozen, stays
+Tick 2 | Gate closed | Core not collected | Cart at E4 (frozen) | Result Running
+Tick 3 | Engineer at A2 | queue empty, stays
+Tick 3 | Scout at B4 | queue empty, stays
+Tick 3 | Runner at B3 | C3 blocked by closed gate | Move retained
+Tick 3 | Cart at E4 | frozen, stays
+Tick 3 | Gate closed | Core not collected | Cart at E4 (frozen) | Result Running
+Tick 4 | Engineer at A2 | queue empty, stays
+Tick 4 | Scout at B4 | queue empty, stays
+Tick 4 | Runner at B3 | C3 blocked by closed gate | Move retained
+Tick 4 | Cart at E4 | frozen, stays
+Tick 4 | Gate closed | Core not collected | Cart at E4 (frozen) | Result Running
+Tick 5 | Engineer at A2 | queue empty, stays
+Tick 5 | Scout at B4 | queue empty, stays
+Tick 5 | Runner at B3 | C3 blocked by closed gate | Move retained
+Tick 5 | Cart at E4 | frozen, stays
+Tick 5 | Gate closed | Core not collected | Cart at E4 (frozen) | Result Running
+Tick 6 | Engineer at A2 | queue empty, stays
+Tick 6 | Scout at B4 | queue empty, stays
+Tick 6 | Runner at B3 | C3 blocked by closed gate | Move retained
+Tick 6 | Cart at E4 | frozen, stays
+Tick 6 | Gate closed | Core not collected | Cart at E4 (frozen) | Result Running
+Tick 7 | Engineer at A2 | queue empty, stays
+Tick 7 | Scout at B4 | queue empty, stays
+Tick 7 | Runner at B3 | C3 blocked by closed gate | Move retained
+Tick 7 | Cart at E4 | frozen, stays
+Tick 7 | Gate closed | Core not collected | Cart at E4 (frozen) | Result Running
+Tick 8 | Engineer at A2 | queue empty, stays
+Tick 8 | Scout at B4 | queue empty, stays
+Tick 8 | Runner at B3 | C3 blocked by closed gate | Move retained
+Tick 8 | Cart at E4 | frozen, stays
+Tick 8 | Gate closed | Core not collected | Cart at E4 (frozen) | Result Running
+Tick 9 | Engineer at A2 | queue empty, stays
+Tick 9 | Scout at B4 | queue empty, stays
+Tick 9 | Runner at B3 | C3 blocked by closed gate | Move retained
+Tick 9 | Cart at E4 | frozen, stays
+Tick 9 | Gate closed | Core not collected | Cart at E4 (frozen) | Result Running
+Tick 10 | Engineer at A2 | queue empty, stays
+Tick 10 | Scout at B4 | queue empty, stays
+Tick 10 | Runner at B3 | C3 blocked by closed gate | Move retained
+Tick 10 | Cart at E4 | frozen, stays
+Tick 10 | Gate closed | Core not collected | Cart at E4 (frozen) | Result Running
+Tick 11 | Engineer at A2 | queue empty, stays
+Tick 11 | Scout at B4 | queue empty, stays
+Tick 11 | Runner at B3 | C3 blocked by closed gate | Move retained
+Tick 11 | Cart at E4 | frozen, stays
+Tick 11 | Gate closed | Core not collected | Cart at E4 (frozen) | Result Running
+Tick 12 | Engineer at A2 | queue empty, stays
+Tick 12 | Scout at B4 | queue empty, stays
+Tick 12 | Runner at B3 | C3 blocked by closed gate | Move retained
+Tick 12 | Cart at E4 | frozen, stays
+Tick 12 | Gate closed | Core not collected | Cart at E4 (frozen) | Result Failed
+[PASS] Prediction: first blocked tick and Runner queue front
+       Expected: tick 2, Move C3 (blocked by closed gate)
+       Observed: tick 2, Move C3 (blocked by closed gate)
+[PASS] Broken plan result
+       Expected: Failed after tick 12
+       Observed: Failed after tick 12
+
+==== 3. Repaired plan: fewest Engineer waits ====
+Searched 0, 1, 2, ... inserted Engineer waits. Winning plans with 1 wait(s):
+  Engineer: Wait -> B2 -> A2
+  Engineer: B2 -> Wait -> A2
+Repaired plan used for the trace:
+  Engineer: B2 -> Wait -> A2
+  Scout: B4
+  Runner: B3 -> C3 -> D3 -> E3
+Tick 1 | Engineer at A2 | moves to B2, opens gate | Move removed
+Tick 1 | Scout at A4 | moves to B4, freezes cart at E4 | Move removed
+Tick 1 | Runner at A3 | moves to B3 | Move removed
+Tick 1 | Cart at E4 | frozen, stays
+Tick 1 | Gate open | Core not collected | Cart at E4 (frozen) | Result Running
+Tick 2 | Engineer at B2 | waits | Wait removed
+Tick 2 | Scout at B4 | queue empty, stays
+Tick 2 | Runner at B3 | moves to C3 | Move removed
+Tick 2 | Cart at E4 | frozen, stays
+Tick 2 | Gate open | Core not collected | Cart at E4 (frozen) | Result Running
+Tick 3 | Engineer at B2 | moves to A2, closes gate | Move removed
+Tick 3 | Scout at B4 | queue empty, stays
+Tick 3 | Runner at C3 | moves to D3, collects core | Move removed
+Tick 3 | Cart at E4 | frozen, stays
+Tick 3 | Gate closed | Core carried by Runner | Cart at E4 (frozen) | Result Running
+Tick 4 | Engineer at A2 | queue empty, stays
+Tick 4 | Scout at B4 | queue empty, stays
+Tick 4 | Runner at D3 | moves to E3, delivers core | Move removed
+Tick 4 | Gate closed | Core carried by Runner | Cart at E4 (frozen) | Result Won
+[PASS] Fewest waits that restore success
+       Expected: 1 wait (B2 -> Wait -> A2), win on tick 4
+       Observed: 1 wait(s), B2 -> Wait -> A2 is one of the winners, Won on tick 4
+
+==== 4. Additional checks (each starts from the successful plan) ====
+-- Clear the Scout plan
+Tick 1 | Engineer at A2 | moves to B2, opens gate | Move removed
+Tick 1 | Scout at A4 | queue empty, stays
+Tick 1 | Runner at A3 | moves to B3 | Move removed
+Tick 1 | Cart at E4 | moves to E3
+Tick 1 | Gate open | Core not collected | Cart at E3 (moving) | Result Running
+Tick 2 | Engineer at B2 | waits | Wait removed
+Tick 2 | Scout at A4 | queue empty, stays
+Tick 2 | Runner at B3 | moves to C3 | Move removed
+Tick 2 | Cart at E3 | moves to E4
+Tick 2 | Gate open | Core not collected | Cart at E4 (moving) | Result Running
+Tick 3 | Engineer at B2 | waits | Wait removed
+Tick 3 | Scout at A4 | queue empty, stays
+Tick 3 | Runner at C3 | moves to D3, collects core | Move removed
+Tick 3 | Cart at E4 | moves to E3
+Tick 3 | Gate open | Core carried by Runner | Cart at E3 (moving) | Result Running
+Tick 4 | Engineer at B2 | moves to A2, closes gate | Move removed
+Tick 4 | Scout at A4 | queue empty, stays
+Tick 4 | Runner at D3 | E3 blocked by cart | Move retained
+Tick 4 | Cart at E3 | moves to E4
+Tick 4 | Gate closed | Core carried by Runner | Cart at E4 (moving) | Result Running
+Tick 5 | Engineer at A2 | queue empty, stays
+Tick 5 | Scout at A4 | queue empty, stays
+Tick 5 | Runner at D3 | moves to E3, delivers core | Move removed
+Tick 5 | Gate closed | Core carried by Runner | Cart at E4 (moving) | Result Won
+[PASS] Clear the Scout plan
+       Expected: moving cart blocks E3 on tick 4, Runner retries and wins on tick 5
+       Observed: cart blocks E3 on tick 4, Won on tick 5
+-- Delay the Scout by one tick
+Tick 1 | Engineer at A2 | moves to B2, opens gate | Move removed
+Tick 1 | Scout at A4 | waits | Wait removed
+Tick 1 | Runner at A3 | moves to B3 | Move removed
+Tick 1 | Cart at E4 | moves to E3
+Tick 1 | Gate open | Core not collected | Cart at E3 (moving) | Result Running
+Tick 2 | Engineer at B2 | waits | Wait removed
+Tick 2 | Scout at A4 | moves to B4, freezes cart at E3 | Move removed
+Tick 2 | Runner at B3 | moves to C3 | Move removed
+Tick 2 | Cart at E3 | frozen, stays
+Tick 2 | Gate open | Core not collected | Cart at E3 (frozen) | Result Running
+Tick 3 | Engineer at B2 | waits | Wait removed
+Tick 3 | Scout at B4 | queue empty, stays
+Tick 3 | Runner at C3 | moves to D3, collects core | Move removed
+Tick 3 | Cart at E3 | frozen, stays
+Tick 3 | Gate open | Core carried by Runner | Cart at E3 (frozen) | Result Running
+Tick 4 | Engineer at B2 | moves to A2, closes gate | Move removed
+Tick 4 | Scout at B4 | queue empty, stays
+Tick 4 | Runner at D3 | E3 blocked by cart | Move retained
+Tick 4 | Cart at E3 | frozen, stays
+Tick 4 | Gate closed | Core carried by Runner | Cart at E3 (frozen) | Result Running
+Tick 5 | Engineer at A2 | queue empty, stays
+Tick 5 | Scout at B4 | queue empty, stays
+Tick 5 | Runner at D3 | E3 blocked by cart | Move retained
+Tick 5 | Cart at E3 | frozen, stays
+Tick 5 | Gate closed | Core carried by Runner | Cart at E3 (frozen) | Result Running
+Tick 6 | Engineer at A2 | queue empty, stays
+Tick 6 | Scout at B4 | queue empty, stays
+Tick 6 | Runner at D3 | E3 blocked by cart | Move retained
+Tick 6 | Cart at E3 | frozen, stays
+Tick 6 | Gate closed | Core carried by Runner | Cart at E3 (frozen) | Result Running
+Tick 7 | Engineer at A2 | queue empty, stays
+Tick 7 | Scout at B4 | queue empty, stays
+Tick 7 | Runner at D3 | E3 blocked by cart | Move retained
+Tick 7 | Cart at E3 | frozen, stays
+Tick 7 | Gate closed | Core carried by Runner | Cart at E3 (frozen) | Result Running
+Tick 8 | Engineer at A2 | queue empty, stays
+Tick 8 | Scout at B4 | queue empty, stays
+Tick 8 | Runner at D3 | E3 blocked by cart | Move retained
+Tick 8 | Cart at E3 | frozen, stays
+Tick 8 | Gate closed | Core carried by Runner | Cart at E3 (frozen) | Result Running
+Tick 9 | Engineer at A2 | queue empty, stays
+Tick 9 | Scout at B4 | queue empty, stays
+Tick 9 | Runner at D3 | E3 blocked by cart | Move retained
+Tick 9 | Cart at E3 | frozen, stays
+Tick 9 | Gate closed | Core carried by Runner | Cart at E3 (frozen) | Result Running
+Tick 10 | Engineer at A2 | queue empty, stays
+Tick 10 | Scout at B4 | queue empty, stays
+Tick 10 | Runner at D3 | E3 blocked by cart | Move retained
+Tick 10 | Cart at E3 | frozen, stays
+Tick 10 | Gate closed | Core carried by Runner | Cart at E3 (frozen) | Result Running
+Tick 11 | Engineer at A2 | queue empty, stays
+Tick 11 | Scout at B4 | queue empty, stays
+Tick 11 | Runner at D3 | E3 blocked by cart | Move retained
+Tick 11 | Cart at E3 | frozen, stays
+Tick 11 | Gate closed | Core carried by Runner | Cart at E3 (frozen) | Result Running
+Tick 12 | Engineer at A2 | queue empty, stays
+Tick 12 | Scout at B4 | queue empty, stays
+Tick 12 | Runner at D3 | E3 blocked by cart | Move retained
+Tick 12 | Cart at E3 | frozen, stays
+Tick 12 | Gate closed | Core carried by Runner | Cart at E3 (frozen) | Result Failed
+[PASS] Delay the Scout by one tick
+       Expected: switch freezes the cart on E3, no delivery before the deadline
+       Observed: cart frozen at E3, Failed after tick 12
+-- Append waypoint C2
+  Runner plan after: B3 -> C3 -> D3 -> E3
+[PASS] Append waypoint C2
+       Expected: wall destination rejected, existing commands intact
+       Observed: rejected, commands intact
+-- Reset and repeat
+  run 1 and run 2 traces compared line by line
+[PASS] Reset and repeat
+       Expected: both runs produce the same events and outcome
+       Observed: identical traces, both Won
+
+All Task 4 checks passed.
