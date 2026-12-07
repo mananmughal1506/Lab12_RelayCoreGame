@@ -1,7 +1,9 @@
 #include <cmath>
 #include <memory>
 #include <optional>
+#include <sstream>
 #include <string>
+#include <vector>
 
 #include "generator.hpp"
 #include "raylib.h"
@@ -24,7 +26,15 @@ constexpr float tileGap = 4.0f;
 
 const Rectangle missionCard{688, 80, 568, 150};
 const Rectangle ordersCard{688, 242, 568, 220};
-const Rectangle guideCard{688, 474, 568, 262};
+const Rectangle playbackCard{688, 474, 568, 86};
+const Rectangle eventsCard{688, 572, 568, 164};
+const Rectangle runButton{708, 512, 96, 34};
+const Rectangle pauseButton{812, 512, 96, 34};
+const Rectangle stepButton{916, 512, 96, 34};
+const Rectangle resetButton{1020, 512, 96, 34};
+const Rectangle demoButton{1124, 512, 112, 34};
+
+constexpr float secondsPerTick = 0.5f;
 const Rectangle waitButton{708, 412, 110, 36};
 const Rectangle clearButton{828, 412, 130, 36};
 
@@ -151,9 +161,14 @@ struct Mission {
     Simulation sim;
 };
 
+enum class Mode { Planning, Running, Paused, Finished };
+
 struct App {
     std::unique_ptr<Mission> mission;
     std::optional<RobotId> selected;
+    Mode mode = Mode::Planning;
+    float tickTimer = 0;         // running seconds not yet turned into a tick
+    std::optional<Plans> replay; // winning replay of a generated map, for the demo button
     std::string mapLabel;
     std::string seedText = "2026";
     bool seedFocused = false;
@@ -188,6 +203,9 @@ void loadLevel(App& app, const Level& level, const std::string& label) {
     app.mission = std::make_unique<Mission>(level);
     app.mapLabel = label;
     app.selected.reset();
+    app.mode = Mode::Planning;
+    app.tickTimer = 0;
+    app.replay.reset();
 }
 
 void loadFixed(App& app) {
@@ -204,6 +222,7 @@ void generateFromSeed(App& app) {
     const GenerationResult result = generateLevel(seed);
     if (result.success) {
         loadLevel(app, result.level, "GENERATED MAP   SEED " + std::to_string(seed) + "   7 x 7");
+        app.replay = result.plans;
     } else {
         loadLevel(app, result.level, "FIXED TRAINING MAP   5 x 5");
     }
@@ -266,6 +285,14 @@ void appendRouteTo(App& app, Cell destination) {
 
 void handlePlanning(App& app) {
     Mission& mission = *app.mission;
+    if (app.mode != Mode::Planning) {
+        // Plans are editable before a run and after Reset, never mid-run.
+        const bool boardClick = IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && cellAt(mission.board, GetMousePosition());
+        if (boardClick || clicked(waitButton) || clicked(clearButton)) {
+            setMessage(app, "Press Reset to edit the plan.", true);
+        }
+        return;
+    }
     for (RobotId robot : allRobots) {
         if (clicked(orderRow(static_cast<int>(robot)))) selectRobot(app, robot);
     }
@@ -289,6 +316,111 @@ void handlePlanning(App& app) {
         appendRouteTo(app, *cell);
     } else {
         setMessage(app, "Select a robot first: click E, S or R.", true);
+    }
+}
+
+// ---------------------------------------------------------------- playback
+
+// Report lines worth showing: moves, waits, blocks and the final result.
+std::vector<std::string> eventLines(const TickReport& report) {
+    std::vector<std::string> lines;
+    std::istringstream text(formatReport(report));
+    for (std::string line; std::getline(text, line);) {
+        const bool idle = line.find("queue empty") != std::string::npos || line.find("frozen, stays") != std::string::npos;
+        const bool summary = line.find("| Gate ") != std::string::npos;
+        if (idle) continue;
+        if (summary && report.outcome == Outcome::Running) continue;
+        lines.push_back(line);
+    }
+    return lines;
+}
+
+void afterTick(App& app, const TickReport& report) {
+    const Simulation& sim = app.mission->sim;
+    for (const std::string& line : eventLines(report)) {
+        if (line.find("blocked by") != std::string::npos) setMessage(app, line, true);
+    }
+    if (!sim.finished()) return;
+    app.mode = Mode::Finished;
+    app.tickTimer = 0;
+    if (sim.outcome() == Outcome::Won) {
+        setMessage(app, "Mission complete: core delivered on tick " + std::to_string(sim.tick()) + ".");
+    } else {
+        setMessage(app, "Mission failed: tick 12 ended without a delivery. Press Reset and edit the plan.", true);
+    }
+}
+
+void beginRun(App& app) {
+    app.mission->sim.start(app.mission->planner.plans()); // fresh queues from the current plans
+    app.tickTimer = 0;
+}
+
+void stepOnce(App& app) {
+    afterTick(app, app.mission->sim.stepTick());
+}
+
+void runPressed(App& app) {
+    if (app.mode == Mode::Planning) beginRun(app);
+    if (app.mode == Mode::Planning || app.mode == Mode::Paused) {
+        app.mode = Mode::Running; // resuming keeps the current queues
+        setMessage(app, "Running: one tick every 0.5 s.");
+    }
+}
+
+void pausePressed(App& app) {
+    if (app.mode != Mode::Running) return;
+    app.mode = Mode::Paused;
+    setMessage(app, "Paused at tick " + std::to_string(app.mission->sim.tick()) + ".");
+}
+
+void stepPressed(App& app) {
+    if (app.mode != Mode::Planning && app.mode != Mode::Paused) return;
+    if (app.mode == Mode::Planning) beginRun(app);
+    app.mode = Mode::Paused;
+    stepOnce(app);
+    if (app.mode == Mode::Paused && !app.messageIsError) {
+        setMessage(app, "Stepped to tick " + std::to_string(app.mission->sim.tick()) + ".");
+    }
+}
+
+void resetPressed(App& app) {
+    app.mission->sim.reset(); // the editable plans live in the planner and are kept
+    app.mode = Mode::Planning;
+    app.tickTimer = 0;
+    setMessage(app, "Reset to tick 0. The plans are kept: edit them or press Run.");
+}
+
+// Fixed map: the broken plan from Task 4 (no Engineer waits). Generated map: its winning replay.
+void demoPressed(App& app) {
+    resetPressed(app);
+    Plans plans;
+    if (app.replay) {
+        plans = *app.replay;
+        setMessage(app, "Loaded the generated map's winning replay. Press Run.");
+    } else {
+        plans = trainingPlan();
+        plans.engineer = {Cell{1, 1}, Cell{1, 0}};
+        setMessage(app, "Loaded the broken plan: the Engineer leaves the plate too early. Press Run.");
+    }
+    app.mission->planner.setPlans(plans);
+}
+
+void handlePlayback(App& app) {
+    if (clicked(runButton) || (IsKeyPressed(KEY_SPACE) && app.mode != Mode::Running)) {
+        runPressed(app);
+    } else if (clicked(pauseButton) || (IsKeyPressed(KEY_SPACE) && app.mode == Mode::Running)) {
+        pausePressed(app);
+    }
+    if (clicked(stepButton) || IsKeyPressed(KEY_N)) stepPressed(app);
+    if (clicked(resetButton) || IsKeyPressed(KEY_R)) resetPressed(app);
+    if (clicked(demoButton)) demoPressed(app);
+
+    if (app.mode != Mode::Running) return;
+    // Frames and ticks are separate: accumulate frame time, advance one tick per 0.5 s.
+    app.tickTimer += GetFrameTime();
+    while (app.mode == Mode::Running && app.tickTimer >= secondsPerTick) {
+        app.tickTimer -= secondsPerTick;
+        stepOnce(app);
     }
 }
 
@@ -457,10 +589,15 @@ void drawRobots(const Mission& mission) {
     }
 }
 
-std::string statusBadge(const Simulation& sim) {
+std::string statusBadge(const App& app) {
+    const Simulation& sim = app.mission->sim;
     if (sim.outcome() == Outcome::Won) return "WON";
     if (sim.outcome() == Outcome::Failed) return "FAILED";
-    return sim.tick() == 0 ? "READY" : "RUNNING";
+    switch (app.mode) {
+    case Mode::Running: return "RUNNING";
+    case Mode::Paused: return "PAUSED";
+    default: return "PLANNING";
+    }
 }
 
 void drawMission(const App& app) {
@@ -474,10 +611,11 @@ void drawMission(const App& app) {
     drawText(tick, r.x + 62, r.y + 34, 34, textColor, true);
     drawText("/ " + std::to_string(tickLimit), r.x + 66 + textWidth(tick, 34, true), r.y + 46, 18, mutedColor, true);
 
-    const std::string badge = statusBadge(sim);
+    const std::string badge = statusBadge(app);
     const Color badgeColor = badge == "WON"      ? exitColor
                              : badge == "FAILED" ? gateClosedColor
-                             : badge == "READY"  ? mutedColor
+                             : badge == "PLANNING" ? mutedColor
+                             : badge == "PAUSED"   ? Color{255, 196, 87, 255}
                                                  : accentColor;
     const float bw = textWidth(badge, 14, true) + 26;
     roundedRect({r.x + r.width - bw - 20, r.y + 14, bw, 26}, 13, withAlpha(badgeColor, 0.2f));
@@ -499,20 +637,71 @@ void drawMission(const App& app) {
     drawChip(x, y, sim.cartFrozen() ? "Cart frozen" : "Cart moving", cartColor);
 }
 
-void drawGuide(float x, float y) {
-    drawCard(guideCard, "HOW THE ROBOTS COOPERATE");
-    const struct { int robot; const char* title; const char* line1; const char* line2; } rows[] = {
-        {0, "Engineer", "Standing on the plate opens the gate.", "Leaving closes it; a robot inside may still leave."},
-        {1, "Scout", "Entering the switch freezes the cart for the run.", "Freezing it on the exit blocks delivery."},
-        {2, "Runner", "Entering the core tile collects the core.", "Reaching the exit while carrying it wins."},
-    };
-    for (int i = 0; i < 3; ++i) {
-        const float top = y + 46 + i * 70;
-        DrawCircleV({x + 34, top + 20}, 14, robotColors[rows[i].robot]);
-        drawTextCentered(std::string(1, rows[i].title[0]), {x + 34, top + 20}, 14, WHITE, true);
-        drawText(rows[i].title, x + 60, top, 16, textColor, true);
-        drawText(rows[i].line1, x + 60, top + 22, 14, mutedColor);
-        drawText(rows[i].line2, x + 60, top + 40, 14, mutedColor);
+void drawPlayback(const App& app) {
+    drawCard(playbackCard, "PLAYBACK");
+    drawText("Space run/pause   N step   R reset", playbackCard.x + 120, playbackCard.y + 15, 13, mutedColor);
+    const bool canRun = app.mode == Mode::Planning || app.mode == Mode::Paused;
+    drawButton(runButton, app.mode == Mode::Paused ? "Resume" : "Run", true, canRun);
+    drawButton(pauseButton, "Pause", false, app.mode == Mode::Running);
+    drawButton(stepButton, "Step", false, canRun);
+    drawButton(resetButton, "Reset", false, app.mode != Mode::Planning);
+    drawButton(demoButton, app.replay ? "Replay plan" : "Broken plan");
+}
+
+// Recent events, newest first; blocked moves in red.
+void drawEvents(const App& app) {
+    drawCard(eventsCard, "RECENT EVENTS");
+    const std::vector<TickReport>& history = app.mission->sim.history();
+    if (history.empty()) {
+        drawText("Events appear here once the mission runs.", eventsCard.x + 20, eventsCard.y + 46, 14, mutedColor);
+        return;
+    }
+    std::vector<std::string> lines;
+    for (auto report = history.rbegin(); report != history.rend() && lines.size() < 6; ++report) {
+        const std::vector<std::string> tick = eventLines(*report);
+        for (auto line = tick.rbegin(); line != tick.rend() && lines.size() < 6; ++line) lines.push_back(*line);
+    }
+    for (size_t i = 0; i < lines.size(); ++i) {
+        const std::string& line = lines[i];
+        Color color = i == 0 ? textColor : mutedColor;
+        if (line.find("blocked by") != std::string::npos) color = gateClosedColor;
+        else if (line.find("Result Won") != std::string::npos || line.find("delivers") != std::string::npos) color = exitColor;
+        else if (line.find("Result Failed") != std::string::npos) color = gateClosedColor;
+        drawText(line, eventsCard.x + 20, eventsCard.y + 42 + i * 19.0f, 13, color, i == 0);
+    }
+}
+
+// A banner in the board card's title row once the mission is won or lost.
+void drawOutcomeBanner(const App& app) {
+    const Simulation& sim = app.mission->sim;
+    if (!sim.finished()) return;
+    const bool won = sim.outcome() == Outcome::Won;
+    const std::string text = won ? "MISSION COMPLETE   TICK " + std::to_string(sim.tick()) : "MISSION FAILED   OUT OF TIME";
+    const Color color = won ? exitColor : gateClosedColor;
+    const float w = textWidth(text, 13, true) + 28;
+    const Rectangle pill{boardCard.x + boardCard.width - w - 18, boardCard.y + 10, w, 26};
+    roundedRect(pill, 13, withAlpha(color, 0.22f));
+    roundedOutline(pill, 13, 1, color);
+    drawTextCentered(text, {pill.x + w / 2, pill.y + 13}, 13, color, true);
+}
+
+// Marks every move blocked on the latest tick: a red frame on the destination and its cause.
+void drawBlocked(const App& app) {
+    const Mission& mission = *app.mission;
+    const std::vector<TickReport>& history = mission.sim.history();
+    if (history.empty()) return;
+    const Board& board = mission.board;
+    const float pulse = 0.5f + 0.5f * std::sin(static_cast<float>(GetTime()) * 6);
+    for (const ActorEvent& event : history.back().events) {
+        if (event.action != Action::Blocked || event.actor == Actor::Cart) continue;
+        const Rectangle r = tileRect(board, *event.target);
+        DrawLineEx(tileCenter(board, event.from), tileCenter(board, *event.target), 3, withAlpha(gateClosedColor, 0.7f));
+        roundedOutline({r.x - 2, r.y - 2, r.width + 4, r.height + 4}, 10, 4, withAlpha(gateClosedColor, 0.55f + 0.45f * pulse));
+        const std::string tag = "BLOCKED: " + event.reason;
+        const float w = textWidth(tag, 12, true) + 14;
+        const Rectangle box{r.x + (r.width - w) / 2, r.y + r.height - 26, w, 20};
+        roundedRect(box, 6, Color{60, 20, 24, 235});
+        drawTextCentered(tag, {box.x + box.width / 2, box.y + 10}, 12, Color{255, 170, 170, 255}, true);
     }
 }
 
@@ -588,7 +777,17 @@ void drawOrders(const App& app) {
         // One chip per command; if they do not fit, the tail is summarised.
         const std::vector<Command>& commands = mission.planner.commands(robot);
         float x = row.x + 130;
-        const float right = row.x + row.width - 12;
+        float right = row.x + row.width - 12;
+        if (app.mode != Mode::Planning) {
+            // During a run the row ends with the front of the robot's queue.
+            const auto next = mission.sim.nextCommand(robot);
+            const std::string label = !next ? "done" : (*next ? cellName(**next) : "Wait");
+            const float w = textWidth(label, 13, true) + 16;
+            drawText("NEXT", right - w - 42, row.y + 11, 12, mutedColor, true);
+            roundedRect({right - w, row.y + 7, w, 22}, 6, withAlpha(next ? accentColor : mutedColor, 0.35f));
+            drawText(label, right - w + 8, row.y + 10, 13, textColor, true);
+            right -= w + 52;
+        }
         if (commands.empty()) drawText("no orders: stays put", x, row.y + 9, 14, mutedColor);
         for (size_t c = 0; c < commands.size(); ++c) {
             const std::string label = commands[c] ? cellName(*commands[c]) : "Wait";
@@ -604,7 +803,7 @@ void drawOrders(const App& app) {
         }
     }
 
-    const bool canEdit = app.selected.has_value();
+    const bool canEdit = app.selected.has_value() && app.mode == Mode::Planning;
     drawButton(waitButton, "Wait", false, canEdit);
     drawButton(clearButton, "Clear plan", false, canEdit);
     const std::string hint = app.selected ? "Editing " + robotName(*app.selected) : "No robot selected";
@@ -658,6 +857,7 @@ int main() {
 
     while (!WindowShouldClose()) {
         handleMapControls(app);
+        handlePlayback(app);
         handlePlanning(app);
 
         BeginDrawing();
@@ -668,9 +868,12 @@ int main() {
         drawRoutes(app);
         drawCart(*app.mission);
         drawRobots(*app.mission);
+        drawBlocked(app);
+        drawOutcomeBanner(app);
         drawMission(app);
         drawOrders(app);
-        drawGuide(guideCard.x, guideCard.y);
+        drawPlayback(app);
+        drawEvents(app);
         drawMessage(app);
         EndDrawing();
     }
