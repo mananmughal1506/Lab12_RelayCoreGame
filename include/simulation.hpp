@@ -7,6 +7,8 @@
 
 #include "plan.hpp"
 
+using namespace std;
+
 namespace relay {
 
 enum class Outcome { Running, Won, Failed };
@@ -24,15 +26,15 @@ struct ActorEvent {
     Actor actor;
     Action action;
     Cell from;
-    std::optional<Cell> target; // Attempted destination for a Move.
-    std::string reason;         // Why a Move was blocked.
-    std::string effect;         // Tile effect such as "opens gate".
+    optional<Cell> target; // Attempted destination for a Move.
+    string reason;         // Why a Move was blocked.
+    string effect;         // Tile effect such as "opens gate".
 };
 
 struct TickReport {
     int tick = 0;
-    std::vector<ActorEvent> events;
-    std::array<Cell, 3> robots{};
+    vector<ActorEvent> events;
+    array<Cell, 3> robots{};
     Cell cart{};
     bool gateOpen = false;
     bool cartFrozen = false;
@@ -40,10 +42,10 @@ struct TickReport {
     Outcome outcome = Outcome::Running;
 };
 
-std::string actorName(Actor actor);
-std::string outcomeText(Outcome outcome);
+string actorName(Actor actor);
+string outcomeText(Outcome outcome);
 // One line per actor, then the gate, core and result, for the console trace.
-std::string formatReport(const TickReport& report);
+string formatReport(const TickReport& report);
 
 // The shared mission rules. Both the console checks and the raylib window
 // drive this class, so it never draws or reads input.
@@ -72,25 +74,25 @@ public:
     bool cartFrozen() const { return cartFrozen_; }
     bool coreCollected() const { return coreCollected_; }
     // The command the robot will try next tick, or nothing if its queue is empty.
-    std::optional<Command> nextCommand(RobotId robot) const;
-    const std::vector<TickReport>& history() const { return history_; }
+    optional<Command> nextCommand(RobotId robot) const;
+    const vector<TickReport>& history() const { return history_; }
 
 private:
     ActorEvent stepRobot(RobotId robot);
     ActorEvent stepCart();
-    std::string blockReason(RobotId mover, Cell from, Cell target) const;
-    std::optional<std::string> occupant(Cell cell, std::optional<RobotId> ignore) const;
-    TickReport snapshot(std::vector<ActorEvent> events) const;
+    string blockReason(RobotId mover, Cell from, Cell target) const;
+    optional<string> occupant(Cell cell, optional<RobotId> ignore) const;
+    TickReport snapshot(vector<ActorEvent> events) const;
 
     Board board_;
     int tick_ = 0;
     Outcome outcome_ = Outcome::Running;
-    std::array<Cell, 3> robots_{};
+    array<Cell, 3> robots_{};
     Cell cart_{};
     bool cartFrozen_ = false;
     bool coreCollected_ = false;
     CommandQueues queues_;
-    std::vector<TickReport> history_;
+    vector<TickReport> history_;
 };
 
 } // namespace relay

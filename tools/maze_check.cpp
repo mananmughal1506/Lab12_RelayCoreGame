@@ -6,25 +6,27 @@
 
 #include "maze.hpp"
 
+using namespace std;
+
 using namespace relay;
 
 namespace {
 
 int failures = 0;
 
-void check(const std::string& name, bool condition) {
+void check(const string& name, bool condition) {
     if (!condition) ++failures;
-    std::cout << (condition ? "[PASS] " : "[FAIL] ") << name << '\n';
+    cout << (condition ? "[PASS] " : "[FAIL] ") << name << '\n';
 }
 
 void printMaze(const Maze& maze) {
-    std::cout << "    ";
-    for (int col = 0; col < mazeSize; ++col) std::cout << col << ' ';
-    std::cout << '\n';
+    cout << "    ";
+    for (int col = 0; col < mazeSize; ++col) cout << col << ' ';
+    cout << '\n';
     for (int row = 0; row < mazeSize; ++row) {
-        std::cout << "  " << row << ' ';
-        for (char tile : maze.terrain[row]) std::cout << tile << ' ';
-        std::cout << '\n';
+        cout << "  " << row << ' ';
+        for (char tile : maze.terrain[row]) cout << tile << ' ';
+        cout << '\n';
     }
 }
 
@@ -44,35 +46,35 @@ int main(int argc, char** argv) {
     unsigned long seed = 0;
     try {
         if (argc > 1) {
-            seed = std::stoul(argv[1]);
+            seed = stoul(argv[1]);
         } else {
-            std::cout << "Enter a seed: ";
-            std::string text;
-            std::getline(std::cin, text);
-            seed = std::stoul(text);
+            cout << "Enter a seed: ";
+            string text;
+            getline(cin, text);
+            seed = stoul(text);
         }
-    } catch (const std::exception&) {
-        std::cerr << "The seed must be a non-negative whole number.\n";
+    } catch (const exception&) {
+        cerr << "The seed must be a non-negative whole number.\n";
         return 2;
     }
 
-    std::mt19937 rng(static_cast<std::mt19937::result_type>(seed));
+    mt19937 rng(static_cast<mt19937::result_type>(seed));
     const Maze maze = carveMaze(rng);
 
-    std::cout << "Seed " << seed << ", 7 x 7 maze ('#' wall, '.' floor):\n";
+    cout << "Seed " << seed << ", 7 x 7 maze ('#' wall, '.' floor):\n";
     printMaze(maze);
-    std::cout << "\nVisited rooms:     " << maze.visitedRooms << " (expected " << mazeRooms << ")\n"
+    cout << "\nVisited rooms:     " << maze.visitedRooms << " (expected " << mazeRooms << ")\n"
               << "Carved passages:   " << maze.carvedPassages << " (expected " << mazePassages << ")\n"
               << "Reachable floor:   " << maze.reachableFloor << " (expected " << mazeFloorTiles << ")\n\n";
 
     check("9 visited rooms, 8 carved passages, 17 floor tiles reachable by BFS", mazeIsValid(maze));
     check("outer border is intact", borderIntact(maze));
 
-    std::mt19937 again(static_cast<std::mt19937::result_type>(seed));
+    mt19937 again(static_cast<mt19937::result_type>(seed));
     check("same seed generates an identical layout", carveMaze(again).terrain == maze.terrain);
 
     // One engine reused across attempts, as the generator does: every maze must still be valid.
-    std::mt19937 shared(static_cast<std::mt19937::result_type>(seed));
+    mt19937 shared(static_cast<mt19937::result_type>(seed));
     bool allValid = true;
     for (int attempt = 0; attempt < 1000; ++attempt) {
         const Maze next = carveMaze(shared);
@@ -80,6 +82,6 @@ int main(int argc, char** argv) {
     }
     check("1000 further mazes from the same engine are all valid", allValid);
 
-    std::cout << '\n' << (failures == 0 ? "All Task 5 checks passed." : "Some checks FAILED.") << '\n';
+    cout << '\n' << (failures == 0 ? "All Task 5 checks passed." : "Some checks FAILED.") << '\n';
     return failures == 0 ? 0 : 1;
 }

@@ -4,11 +4,13 @@
 #include <queue>
 #include <stack>
 
+using namespace std;
+
 namespace relay {
 
 namespace {
 
-constexpr std::array<Cell, 4> directions{{{-1, 0}, {0, 1}, {1, 0}, {0, -1}}}; // up, right, down, left
+constexpr array<Cell, 4> directions{{{-1, 0}, {0, 1}, {1, 0}, {0, -1}}}; // up, right, down, left
 
 bool isRoom(Cell cell) {
     // Rooms sit on odd rows and columns strictly inside the border.
@@ -18,10 +20,10 @@ bool isRoom(Cell cell) {
 
 } // namespace
 
-Maze carveMaze(std::mt19937& rng) {
+Maze carveMaze(mt19937& rng) {
     Maze maze;
-    maze.terrain.assign(mazeSize, std::string(mazeSize, '#'));
-    std::vector<std::vector<bool>> visited(mazeSize, std::vector<bool>(mazeSize, false));
+    maze.terrain.assign(mazeSize, string(mazeSize, '#'));
+    vector<vector<bool>> visited(mazeSize, vector<bool>(mazeSize, false));
 
     const auto carve = [&maze](Cell cell) { maze.terrain[cell.row][cell.col] = '.'; };
 
@@ -29,12 +31,12 @@ Maze carveMaze(std::mt19937& rng) {
     carve(first);
     visited[first.row][first.col] = true;
     maze.visitedRooms = 1;
-    std::stack<Cell> stack;
+    stack<Cell> stack;
     stack.push(first);
 
     while (!stack.empty()) {
         const Cell current = stack.top();
-        std::vector<Cell> candidates;
+        vector<Cell> candidates;
         for (Cell step : directions) {
             const Cell next{current.row + 2 * step.row, current.col + 2 * step.col};
             if (isRoom(next) && !visited[next.row][next.col]) candidates.push_back(next);
@@ -43,7 +45,7 @@ Maze carveMaze(std::mt19937& rng) {
             stack.pop();
             continue;
         }
-        std::uniform_int_distribution<size_t> pick(0, candidates.size() - 1);
+        uniform_int_distribution<size_t> pick(0, candidates.size() - 1);
         const Cell next = candidates[pick(rng)];
         carve(Cell{(current.row + next.row) / 2, (current.col + next.col) / 2}); // the wall between
         carve(next);
@@ -71,17 +73,17 @@ int GridSearch::distanceTo(Cell cell) const {
     return distance[static_cast<size_t>(cell.row) * cols + cell.col];
 }
 
-std::vector<Cell> GridSearch::routeTo(Cell goal) const {
+vector<Cell> GridSearch::routeTo(Cell goal) const {
     if (!reached(goal)) return {};
-    std::vector<Cell> route;
+    vector<Cell> route;
     for (Cell cell = goal; cell.row >= 0; cell = parent[static_cast<size_t>(cell.row) * cols + cell.col]) {
         route.push_back(cell);
     }
-    return std::vector<Cell>(route.rbegin(), route.rend());
+    return vector<Cell>(route.rbegin(), route.rend());
 }
 
-std::vector<Cell> GridSearch::reachedCells() const {
-    std::vector<Cell> cells;
+vector<Cell> GridSearch::reachedCells() const {
+    vector<Cell> cells;
     for (int row = 0; row < rows; ++row) {
         for (int col = 0; col < cols; ++col) {
             if (reached(Cell{row, col})) cells.push_back(Cell{row, col});
@@ -90,7 +92,7 @@ std::vector<Cell> GridSearch::reachedCells() const {
     return cells;
 }
 
-GridSearch searchGrid(const std::vector<std::string>& terrain, Cell start, std::optional<Cell> blocked) {
+GridSearch searchGrid(const vector<string>& terrain, Cell start, optional<Cell> blocked) {
     GridSearch search;
     search.rows = static_cast<int>(terrain.size());
     search.cols = search.rows == 0 ? 0 : static_cast<int>(terrain.front().size());
@@ -105,7 +107,7 @@ GridSearch searchGrid(const std::vector<std::string>& terrain, Cell start, std::
     const auto index = [&](Cell cell) { return static_cast<size_t>(cell.row) * search.cols + cell.col; };
     if (!open(start)) return search;
 
-    std::queue<Cell> frontier;
+    queue<Cell> frontier;
     frontier.push(start);
     search.distance[index(start)] = 0;
     while (!frontier.empty()) {

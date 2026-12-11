@@ -3,9 +3,11 @@
 #include <cstdlib>
 #include <sstream>
 
+using namespace std;
+
 namespace relay {
 
-std::string actorName(Actor actor) {
+string actorName(Actor actor) {
     switch (actor) {
     case Actor::Engineer: return "Engineer";
     case Actor::Scout: return "Scout";
@@ -15,7 +17,7 @@ std::string actorName(Actor actor) {
     return "?";
 }
 
-std::string outcomeText(Outcome outcome) {
+string outcomeText(Outcome outcome) {
     switch (outcome) {
     case Outcome::Running: return "Running";
     case Outcome::Won: return "Won";
@@ -24,8 +26,8 @@ std::string outcomeText(Outcome outcome) {
     return "?";
 }
 
-std::string formatReport(const TickReport& report) {
-    std::ostringstream out;
+string formatReport(const TickReport& report) {
+    ostringstream out;
     for (const ActorEvent& event : report.events) {
         const bool cart = event.actor == Actor::Cart; // The cart has no command queue.
         out << "Tick " << report.tick << " | " << actorName(event.actor) << " at " << cellName(event.from)
@@ -81,8 +83,8 @@ bool Simulation::gateOpen() const {
     return robot(RobotId::Engineer) == board_.level().plate;
 }
 
-std::optional<Command> Simulation::nextCommand(RobotId robot) const {
-    if (queues_.empty(robot)) return std::nullopt;
+optional<Command> Simulation::nextCommand(RobotId robot) const {
+    if (queues_.empty(robot)) return nullopt;
     return queues_.front(robot);
 }
 
@@ -90,7 +92,7 @@ TickReport Simulation::stepTick() {
     if (finished()) return history_.empty() ? snapshot({}) : history_.back();
 
     ++tick_;
-    std::vector<ActorEvent> events;
+    vector<ActorEvent> events;
     for (RobotId robot : allRobots) {
         events.push_back(stepRobot(robot));
         if (outcome_ == Outcome::Won) break; // The Runner delivered; nothing else moves.
@@ -100,14 +102,14 @@ TickReport Simulation::stepTick() {
         if (tick_ >= tickLimit) outcome_ = Outcome::Failed;
     }
 
-    TickReport report = snapshot(std::move(events));
+    TickReport report = snapshot(move(events));
     history_.push_back(report);
     return report;
 }
 
 ActorEvent Simulation::stepRobot(RobotId robot) {
     const Cell from = this->robot(robot);
-    ActorEvent event{static_cast<Actor>(robot), Action::Idle, from, std::nullopt, "", ""};
+    ActorEvent event{static_cast<Actor>(robot), Action::Idle, from, nullopt, "", ""};
     if (queues_.empty(robot)) return event;
 
     const Command command = queues_.front(robot);
@@ -119,7 +121,7 @@ ActorEvent Simulation::stepRobot(RobotId robot) {
 
     const Cell target = *command;
     event.target = target;
-    const std::string reason = blockReason(robot, from, target);
+    const string reason = blockReason(robot, from, target);
     if (!reason.empty()) {
         event.action = Action::Blocked;
         event.reason = reason;
@@ -149,13 +151,13 @@ ActorEvent Simulation::stepRobot(RobotId robot) {
 }
 
 ActorEvent Simulation::stepCart() {
-    ActorEvent event{Actor::Cart, Action::Idle, cart_, std::nullopt, "", ""};
+    ActorEvent event{Actor::Cart, Action::Idle, cart_, nullopt, "", ""};
     if (cartFrozen_) return event;
 
     const Level& level = board_.level();
     const Cell target = cart_ == level.cartParking ? level.exit : level.cartParking;
     event.target = target;
-    if (const auto who = occupant(target, std::nullopt)) {
+    if (const auto who = occupant(target, nullopt)) {
         event.action = Action::Blocked;
         event.reason = *who;
         return event;
@@ -165,28 +167,28 @@ ActorEvent Simulation::stepCart() {
     return event;
 }
 
-std::string Simulation::blockReason(RobotId mover, Cell from, Cell target) const {
+string Simulation::blockReason(RobotId mover, Cell from, Cell target) const {
     if (!board_.inBounds(target)) return "board edge";
     if (board_.isWall(target)) return "wall";
-    if (std::abs(target.row - from.row) + std::abs(target.col - from.col) != 1) return "distance (not adjacent)";
+    if (abs(target.row - from.row) + abs(target.col - from.col) != 1) return "distance (not adjacent)";
     if (target == board_.level().gate && !gateOpen()) return "closed gate";
     if (const auto who = occupant(target, mover)) return *who;
     return "";
 }
 
-std::optional<std::string> Simulation::occupant(Cell cell, std::optional<RobotId> ignore) const {
+optional<string> Simulation::occupant(Cell cell, optional<RobotId> ignore) const {
     for (RobotId other : allRobots) {
         if (ignore && other == *ignore) continue;
         if (robot(other) == cell) return robotName(other);
     }
-    if (cart_ == cell) return std::string("cart");
-    return std::nullopt;
+    if (cart_ == cell) return string("cart");
+    return nullopt;
 }
 
-TickReport Simulation::snapshot(std::vector<ActorEvent> events) const {
+TickReport Simulation::snapshot(vector<ActorEvent> events) const {
     TickReport report;
     report.tick = tick_;
-    report.events = std::move(events);
+    report.events = move(events);
     report.robots = robots_;
     report.cart = cart_;
     report.gateOpen = gateOpen();

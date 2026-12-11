@@ -6,6 +6,8 @@
 
 #include "relay_support.hpp"
 
+using namespace std;
+
 namespace relay {
 
 enum class Terrain { Wall, Floor, Plate, Gate, Switch, Core, Exit, Parking };
@@ -28,7 +30,7 @@ private:
     Level level_;
     int rows_;
     int cols_;
-    std::vector<Terrain> tiles_;
+    vector<Terrain> tiles_;
 };
 
 struct PathOptions {
@@ -40,10 +42,10 @@ struct PathOptions {
 // BFS from start to goal, exploring up, right, down, left. The route omits
 // the start tile, so start == goal gives an empty route (zero moves).
 // Returns nullopt for a wall, an out-of-bounds goal or an unreachable goal.
-std::optional<std::vector<Cell>> findPath(
+optional<vector<Cell>> findPath(
     const Board& board, Cell start, Cell goal, PathOptions options = {});
 
 // Manual notation: column letter then one-based row, so Cell{2, 0} is "A3".
-std::string cellName(Cell cell);
+string cellName(Cell cell);
 
 } // namespace relay

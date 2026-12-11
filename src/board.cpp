@@ -4,21 +4,23 @@
 #include <queue>
 #include <stdexcept>
 
+using namespace std;
+
 namespace relay {
 
 Board::Board(const Level& level)
     : level_(level),
       rows_(static_cast<int>(level.terrain.size())),
       cols_(level.terrain.empty() ? 0 : static_cast<int>(level.terrain.front().size())) {
-    if (rows_ == 0 || cols_ == 0) throw std::invalid_argument("level terrain is empty");
-    for (const std::string& row : level.terrain) {
+    if (rows_ == 0 || cols_ == 0) throw invalid_argument("level terrain is empty");
+    for (const string& row : level.terrain) {
         if (static_cast<int>(row.size()) != cols_) {
-            throw std::invalid_argument("level terrain rows differ in length");
+            throw invalid_argument("level terrain rows differ in length");
         }
     }
 
     tiles_.reserve(static_cast<size_t>(rows_) * cols_);
-    for (const std::string& row : level.terrain) {
+    for (const string& row : level.terrain) {
         for (char symbol : row) {
             tiles_.push_back(symbol == '#' ? Terrain::Wall : Terrain::Floor);
         }
@@ -26,7 +28,7 @@ Board::Board(const Level& level)
 
     const auto mark = [this](Cell cell, Terrain terrain) {
         if (!inBounds(cell) || isWall(cell)) {
-            throw std::invalid_argument("objective " + cellName(cell) + " is not on a floor tile");
+            throw invalid_argument("objective " + cellName(cell) + " is not on a floor tile");
         }
         tiles_[static_cast<size_t>(cell.row) * cols_ + cell.col] = terrain;
     };
@@ -51,24 +53,24 @@ Terrain Board::terrainAt(Cell cell) const {
     return tiles_[static_cast<size_t>(cell.row) * cols_ + cell.col];
 }
 
-std::optional<std::vector<Cell>> findPath(
+optional<vector<Cell>> findPath(
     const Board& board, Cell start, Cell goal, PathOptions options) {
     const auto blocked = [&](Cell cell) {
         return board.isWall(cell) || (options.blockGate && cell == board.level().gate);
     };
-    if (!board.inBounds(start) || !board.inBounds(goal) || blocked(goal)) return std::nullopt;
-    if (start == goal) return std::vector<Cell>{};
+    if (!board.inBounds(start) || !board.inBounds(goal) || blocked(goal)) return nullopt;
+    if (start == goal) return vector<Cell>{};
 
     const int cols = board.cols();
     const auto index = [cols](Cell cell) { return static_cast<size_t>(cell.row) * cols + cell.col; };
     const size_t cellCount = static_cast<size_t>(board.rows()) * cols;
-    std::vector<bool> visited(cellCount, false);
-    std::vector<Cell> parent(cellCount, Cell{-1, -1});
+    vector<bool> visited(cellCount, false);
+    vector<Cell> parent(cellCount, Cell{-1, -1});
 
     // Up, right, down, left.
-    constexpr std::array<Cell, 4> directions{{{-1, 0}, {0, 1}, {1, 0}, {0, -1}}};
+    constexpr array<Cell, 4> directions{{{-1, 0}, {0, 1}, {1, 0}, {0, -1}}};
 
-    std::queue<Cell> frontier;
+    queue<Cell> frontier;
     frontier.push(start);
     visited[index(start)] = true;
     bool found = false;
@@ -87,17 +89,17 @@ std::optional<std::vector<Cell>> findPath(
             frontier.push(next);
         }
     }
-    if (!found) return std::nullopt;
+    if (!found) return nullopt;
 
-    std::vector<Cell> route;
+    vector<Cell> route;
     for (Cell cell = goal; !(cell == start); cell = parent[index(cell)]) {
         route.push_back(cell);
     }
-    return std::vector<Cell>(route.rbegin(), route.rend());
+    return vector<Cell>(route.rbegin(), route.rend());
 }
 
-std::string cellName(Cell cell) {
-    return std::string(1, static_cast<char>('A' + cell.col)) + std::to_string(cell.row + 1);
+string cellName(Cell cell) {
+    return string(1, static_cast<char>('A' + cell.col)) + to_string(cell.row + 1);
 }
 
 } // namespace relay

@@ -2,6 +2,8 @@
 
 #include <algorithm>
 
+using namespace std;
+
 namespace relay {
 
 Level trainingLevel() {
@@ -15,26 +17,26 @@ Level trainingLevel() {
 
 Plans trainingPlan() {
     return {
-        {Cell{1, 1}, std::nullopt, std::nullopt, Cell{1, 0}},
+        {Cell{1, 1}, nullopt, nullopt, Cell{1, 0}},
         {Cell{3, 1}},
         {Cell{2, 1}, Cell{2, 2}, Cell{2, 3}, Cell{2, 4}}
     };
 }
 
-std::vector<SupportPlacement> supportPlacements(
-    const std::vector<Cell>& reachable, const std::vector<Cell>& runnerRoute) {
-    std::vector<Cell> candidates;
+vector<SupportPlacement> supportPlacements(
+    const vector<Cell>& reachable, const vector<Cell>& runnerRoute) {
+    vector<Cell> candidates;
     for (Cell cell : reachable) {
-        if (std::find(runnerRoute.begin(), runnerRoute.end(), cell) == runnerRoute.end()) {
+        if (find(runnerRoute.begin(), runnerRoute.end(), cell) == runnerRoute.end()) {
             candidates.push_back(cell);
         }
     }
-    std::sort(candidates.begin(), candidates.end(), [](Cell a, Cell b) {
+    sort(candidates.begin(), candidates.end(), [](Cell a, Cell b) {
         return a.row == b.row ? a.col < b.col : a.row < b.row;
     });
-    candidates.erase(std::unique(candidates.begin(), candidates.end()), candidates.end());
+    candidates.erase(unique(candidates.begin(), candidates.end()), candidates.end());
 
-    std::vector<SupportPlacement> placements;
+    vector<SupportPlacement> placements;
     for (Cell engineer : candidates) {
         for (Cell plate : candidates) {
             if (plate == engineer) continue;
@@ -50,11 +52,11 @@ std::vector<SupportPlacement> supportPlacements(
     return placements;
 }
 
-std::optional<WinningReplay> validateReplay(
+optional<WinningReplay> validateReplay(
     const Level& level, const Plans& directRoutes, const ReplayHooks& replay) {
     for (int delay = 0; delay < tickLimit; ++delay) {
         Plans candidate = directRoutes;
-        candidate.scout.insert(candidate.scout.begin(), delay, std::nullopt);
+        candidate.scout.insert(candidate.scout.begin(), delay, nullopt);
         replay.start(level, candidate);
         for (int tick = 1; tick <= tickLimit; ++tick) {
             const ReplayResult result = replay.step();
@@ -62,7 +64,7 @@ std::optional<WinningReplay> validateReplay(
             if (result == ReplayResult::Failed) break;
         }
     }
-    return std::nullopt;
+    return nullopt;
 }
 
 } // namespace relay

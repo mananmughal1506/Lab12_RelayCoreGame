@@ -9,6 +9,8 @@
 #include "raylib.h"
 #include "simulation.hpp"
 
+using namespace std;
+
 using namespace relay;
 
 namespace {
@@ -87,15 +89,15 @@ void unloadFonts() {
     if (boldFont.texture.id != GetFontDefault().texture.id) UnloadFont(boldFont);
 }
 
-float textWidth(const std::string& text, float size, bool bold = false) {
+float textWidth(const string& text, float size, bool bold = false) {
     return MeasureTextEx(bold ? boldFont : regularFont, text.c_str(), size, 0).x;
 }
 
-void drawText(const std::string& text, float x, float y, float size, Color color, bool bold = false) {
+void drawText(const string& text, float x, float y, float size, Color color, bool bold = false) {
     DrawTextEx(bold ? boldFont : regularFont, text.c_str(), {x, y}, size, 0, color);
 }
 
-void drawTextCentered(const std::string& text, Vector2 center, float size, Color color, bool bold = false) {
+void drawTextCentered(const string& text, Vector2 center, float size, Color color, bool bold = false) {
     drawText(text, center.x - textWidth(text, size, bold) / 2, center.y - size / 2, size, color, bold);
 }
 
@@ -116,7 +118,7 @@ void roundedOutline(Rectangle r, float radius, float thickness, Color color) {
     DrawRectangleRoundedLinesEx(r, shorter > 0 ? 2 * radius / shorter : 0, 8, thickness, color);
 }
 
-void drawCard(Rectangle r, const std::string& title) {
+void drawCard(Rectangle r, const string& title) {
     roundedRect(r, 14, cardColor);
     roundedOutline(r, 14, 1, cardBorder);
     drawText(title, r.x + 20, r.y + 14, 14, mutedColor, true);
@@ -130,7 +132,7 @@ bool clicked(Rectangle r) {
     return IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && hovered(r);
 }
 
-void drawButton(Rectangle r, const std::string& label, bool primary = false, bool enabled = true) {
+void drawButton(Rectangle r, const string& label, bool primary = false, bool enabled = true) {
     Color fill = primary ? accentColor : Color{40, 44, 57, 255};
     if (!enabled) fill = Color{33, 36, 46, 255};
     else if (hovered(r)) fill = primary ? Color{118, 148, 250, 255} : Color{52, 57, 73, 255};
@@ -141,7 +143,7 @@ void drawButton(Rectangle r, const std::string& label, bool primary = false, boo
 }
 
 // A small pill with a coloured dot; returns its width so pills can be laid out in a row.
-float drawChip(float x, float y, const std::string& label, Color dot) {
+float drawChip(float x, float y, const string& label, Color dot) {
     const float width = textWidth(label, 14, true) + 34;
     roundedRect({x, y, width, 26}, 13, Color{36, 40, 52, 255});
     DrawCircleV({x + 14, y + 13}, 5, dot);
@@ -164,15 +166,15 @@ struct Mission {
 enum class Mode { Planning, Running, Paused, Finished };
 
 struct App {
-    std::unique_ptr<Mission> mission;
-    std::optional<RobotId> selected;
+    unique_ptr<Mission> mission;
+    optional<RobotId> selected;
     Mode mode = Mode::Planning;
     float tickTimer = 0;         // running seconds not yet turned into a tick
-    std::optional<Plans> replay; // winning replay of a generated map, for the demo button
-    std::string mapLabel;
-    std::string seedText = "2026";
+    optional<Plans> replay; // winning replay of a generated map, for the demo button
+    string mapLabel;
+    string seedText = "2026";
     bool seedFocused = false;
-    std::string message;
+    string message;
     bool messageIsError = false;
 };
 
@@ -193,14 +195,14 @@ Vector2 tileCenter(const Board& board, Cell cell) {
     return {r.x + r.width / 2, r.y + r.height / 2};
 }
 
-void setMessage(App& app, const std::string& message, bool error = false) {
+void setMessage(App& app, const string& message, bool error = false) {
     app.message = message;
     app.messageIsError = error;
 }
 
 // Switching levels starts from a fresh Mission, which clears the old plans.
-void loadLevel(App& app, const Level& level, const std::string& label) {
-    app.mission = std::make_unique<Mission>(level);
+void loadLevel(App& app, const Level& level, const string& label) {
+    app.mission = make_unique<Mission>(level);
     app.mapLabel = label;
     app.selected.reset();
     app.mode = Mode::Planning;
@@ -218,10 +220,10 @@ void generateFromSeed(App& app) {
         setMessage(app, "Type a seed first.", true);
         return;
     }
-    const unsigned seed = static_cast<unsigned>(std::stoul(app.seedText));
+    const unsigned seed = static_cast<unsigned>(stoul(app.seedText));
     const GenerationResult result = generateLevel(seed);
     if (result.success) {
-        loadLevel(app, result.level, "GENERATED MAP   SEED " + std::to_string(seed) + "   7 x 7");
+        loadLevel(app, result.level, "GENERATED MAP   SEED " + to_string(seed) + "   7 x 7");
         app.replay = result.plans;
     } else {
         loadLevel(app, result.level, "FIXED TRAINING MAP   5 x 5");
@@ -244,23 +246,23 @@ void handleMapControls(App& app) {
 }
 
 // The tile under a point, or nothing when the point is outside the board.
-std::optional<Cell> cellAt(const Board& board, Vector2 point) {
+optional<Cell> cellAt(const Board& board, Vector2 point) {
     const float size = tileSize(board);
     const Rectangle bounds{boardLeft, boardTop, size * board.cols(), size * board.rows()};
-    if (!CheckCollisionPointRec(point, bounds)) return std::nullopt;
+    if (!CheckCollisionPointRec(point, bounds)) return nullopt;
     // Subtract the board origin, divide by the tile size, round down.
-    const int col = static_cast<int>(std::floor((point.x - boardLeft) / size));
-    const int row = static_cast<int>(std::floor((point.y - boardTop) / size));
+    const int col = static_cast<int>(floor((point.x - boardLeft) / size));
+    const int row = static_cast<int>(floor((point.y - boardTop) / size));
     const Cell cell{row, col};
-    if (!board.inBounds(cell)) return std::nullopt; // guards the far edge after rounding
+    if (!board.inBounds(cell)) return nullopt; // guards the far edge after rounding
     return cell;
 }
 
-std::optional<RobotId> robotAt(const Simulation& sim, Cell cell) {
+optional<RobotId> robotAt(const Simulation& sim, Cell cell) {
     for (RobotId robot : allRobots) {
         if (sim.robot(robot) == cell) return robot;
     }
-    return std::nullopt;
+    return nullopt;
 }
 
 Rectangle orderRow(int index) {
@@ -306,9 +308,9 @@ void handlePlanning(App& app) {
     }
 
     if (!IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) return;
-    const std::optional<Cell> cell = cellAt(mission.board, GetMousePosition());
+    const optional<Cell> cell = cellAt(mission.board, GetMousePosition());
     if (!cell) return; // clicks outside the board never pick a destination
-    const std::optional<RobotId> robot = robotAt(mission.sim, *cell);
+    const optional<RobotId> robot = robotAt(mission.sim, *cell);
     if (robot && robot != app.selected) {
         selectRobot(app, *robot);
     } else if (app.selected) {
@@ -322,12 +324,12 @@ void handlePlanning(App& app) {
 // ---------------------------------------------------------------- playback
 
 // Report lines worth showing: moves, waits, blocks and the final result.
-std::vector<std::string> eventLines(const TickReport& report) {
-    std::vector<std::string> lines;
-    std::istringstream text(formatReport(report));
-    for (std::string line; std::getline(text, line);) {
-        const bool idle = line.find("queue empty") != std::string::npos || line.find("frozen, stays") != std::string::npos;
-        const bool summary = line.find("| Gate ") != std::string::npos;
+vector<string> eventLines(const TickReport& report) {
+    vector<string> lines;
+    istringstream text(formatReport(report));
+    for (string line; getline(text, line);) {
+        const bool idle = line.find("queue empty") != string::npos || line.find("frozen, stays") != string::npos;
+        const bool summary = line.find("| Gate ") != string::npos;
         if (idle) continue;
         if (summary && report.outcome == Outcome::Running) continue;
         lines.push_back(line);
@@ -337,14 +339,14 @@ std::vector<std::string> eventLines(const TickReport& report) {
 
 void afterTick(App& app, const TickReport& report) {
     const Simulation& sim = app.mission->sim;
-    for (const std::string& line : eventLines(report)) {
-        if (line.find("blocked by") != std::string::npos) setMessage(app, line, true);
+    for (const string& line : eventLines(report)) {
+        if (line.find("blocked by") != string::npos) setMessage(app, line, true);
     }
     if (!sim.finished()) return;
     app.mode = Mode::Finished;
     app.tickTimer = 0;
     if (sim.outcome() == Outcome::Won) {
-        setMessage(app, "Mission complete: core delivered on tick " + std::to_string(sim.tick()) + ".");
+        setMessage(app, "Mission complete: core delivered on tick " + to_string(sim.tick()) + ".");
     } else {
         setMessage(app, "Mission failed: tick 12 ended without a delivery. Press Reset and edit the plan.", true);
     }
@@ -370,7 +372,7 @@ void runPressed(App& app) {
 void pausePressed(App& app) {
     if (app.mode != Mode::Running) return;
     app.mode = Mode::Paused;
-    setMessage(app, "Paused at tick " + std::to_string(app.mission->sim.tick()) + ".");
+    setMessage(app, "Paused at tick " + to_string(app.mission->sim.tick()) + ".");
 }
 
 void stepPressed(App& app) {
@@ -379,7 +381,7 @@ void stepPressed(App& app) {
     app.mode = Mode::Paused;
     stepOnce(app);
     if (app.mode == Mode::Paused && !app.messageIsError) {
-        setMessage(app, "Stepped to tick " + std::to_string(app.mission->sim.tick()) + ".");
+        setMessage(app, "Stepped to tick " + to_string(app.mission->sim.tick()) + ".");
     }
 }
 
@@ -493,7 +495,7 @@ void drawTile(const Simulation& sim, const Board& board, Cell cell) {
         break;
     case Terrain::Core:
         if (!sim.coreCollected()) {
-            const float pulse = 0.5f + 0.5f * std::sin(static_cast<float>(GetTime()) * 3);
+            const float pulse = 0.5f + 0.5f * sin(static_cast<float>(GetTime()) * 3);
             DrawCircleV(icon, s * (0.24f + 0.04f * pulse), withAlpha(coreColor, 0.18f));
             DrawPoly(icon, 4, s * 0.16f, 0, coreColor);
             DrawPolyLinesEx(icon, 4, s * 0.16f, 0, 2, Color{255, 214, 160, 255});
@@ -525,11 +527,11 @@ void drawBoard(const App& app) {
     const float size = tileSize(board);
     // Column letters across the top, row numbers down the side (A3 = column A, row 3).
     for (int col = 0; col < board.cols(); ++col) {
-        drawTextCentered(std::string(1, static_cast<char>('A' + col)), {boardLeft + (col + 0.5f) * size, boardTop - 16},
+        drawTextCentered(string(1, static_cast<char>('A' + col)), {boardLeft + (col + 0.5f) * size, boardTop - 16},
                          16, mutedColor, true);
     }
     for (int row = 0; row < board.rows(); ++row) {
-        drawTextCentered(std::to_string(row + 1), {boardLeft - 20, boardTop + (row + 0.5f) * size}, 16, mutedColor, true);
+        drawTextCentered(to_string(row + 1), {boardLeft - 20, boardTop + (row + 0.5f) * size}, 16, mutedColor, true);
     }
     for (int row = 0; row < board.rows(); ++row) {
         for (int col = 0; col < board.cols(); ++col) drawTile(sim, board, Cell{row, col});
@@ -558,7 +560,7 @@ void drawCart(const Mission& mission) {
     drawTextCentered("CART", {body.x + body.width / 2, body.y + body.height / 2}, s > 90 ? 15.0f : 12.0f,
                      Color{40, 26, 14, 255}, true);
 
-    const std::string tag = sim.cartFrozen() ? "FROZEN" : "MOVING";
+    const string tag = sim.cartFrozen() ? "FROZEN" : "MOVING";
     const Color tagColor = sim.cartFrozen() ? Color{120, 200, 255, 255} : Color{255, 196, 87, 255};
     const float tagSize = s > 90 ? 12.0f : 10.0f;
     const float w = textWidth(tag, tagSize, true) + 14;
@@ -589,7 +591,7 @@ void drawRobots(const Mission& mission) {
     }
 }
 
-std::string statusBadge(const App& app) {
+string statusBadge(const App& app) {
     const Simulation& sim = app.mission->sim;
     if (sim.outcome() == Outcome::Won) return "WON";
     if (sim.outcome() == Outcome::Failed) return "FAILED";
@@ -606,12 +608,12 @@ void drawMission(const App& app) {
     const Rectangle r = missionCard;
     drawCard(r, "MISSION");
 
-    const std::string tick = std::to_string(sim.tick());
+    const string tick = to_string(sim.tick());
     drawText("Tick", r.x + 20, r.y + 44, 18, mutedColor, true);
     drawText(tick, r.x + 62, r.y + 34, 34, textColor, true);
-    drawText("/ " + std::to_string(tickLimit), r.x + 66 + textWidth(tick, 34, true), r.y + 46, 18, mutedColor, true);
+    drawText("/ " + to_string(tickLimit), r.x + 66 + textWidth(tick, 34, true), r.y + 46, 18, mutedColor, true);
 
-    const std::string badge = statusBadge(app);
+    const string badge = statusBadge(app);
     const Color badgeColor = badge == "WON"      ? exitColor
                              : badge == "FAILED" ? gateClosedColor
                              : badge == "PLANNING" ? mutedColor
@@ -651,22 +653,22 @@ void drawPlayback(const App& app) {
 // Recent events, newest first; blocked moves in red.
 void drawEvents(const App& app) {
     drawCard(eventsCard, "RECENT EVENTS");
-    const std::vector<TickReport>& history = app.mission->sim.history();
+    const vector<TickReport>& history = app.mission->sim.history();
     if (history.empty()) {
         drawText("Events appear here once the mission runs.", eventsCard.x + 20, eventsCard.y + 46, 14, mutedColor);
         return;
     }
-    std::vector<std::string> lines;
+    vector<string> lines;
     for (auto report = history.rbegin(); report != history.rend() && lines.size() < 6; ++report) {
-        const std::vector<std::string> tick = eventLines(*report);
+        const vector<string> tick = eventLines(*report);
         for (auto line = tick.rbegin(); line != tick.rend() && lines.size() < 6; ++line) lines.push_back(*line);
     }
     for (size_t i = 0; i < lines.size(); ++i) {
-        const std::string& line = lines[i];
+        const string& line = lines[i];
         Color color = i == 0 ? textColor : mutedColor;
-        if (line.find("blocked by") != std::string::npos) color = gateClosedColor;
-        else if (line.find("Result Won") != std::string::npos || line.find("delivers") != std::string::npos) color = exitColor;
-        else if (line.find("Result Failed") != std::string::npos) color = gateClosedColor;
+        if (line.find("blocked by") != string::npos) color = gateClosedColor;
+        else if (line.find("Result Won") != string::npos || line.find("delivers") != string::npos) color = exitColor;
+        else if (line.find("Result Failed") != string::npos) color = gateClosedColor;
         drawText(line, eventsCard.x + 20, eventsCard.y + 42 + i * 19.0f, 13, color, i == 0);
     }
 }
@@ -676,7 +678,7 @@ void drawOutcomeBanner(const App& app) {
     const Simulation& sim = app.mission->sim;
     if (!sim.finished()) return;
     const bool won = sim.outcome() == Outcome::Won;
-    const std::string text = won ? "MISSION COMPLETE   TICK " + std::to_string(sim.tick()) : "MISSION FAILED   OUT OF TIME";
+    const string text = won ? "MISSION COMPLETE   TICK " + to_string(sim.tick()) : "MISSION FAILED   OUT OF TIME";
     const Color color = won ? exitColor : gateClosedColor;
     const float w = textWidth(text, 13, true) + 28;
     const Rectangle pill{boardCard.x + boardCard.width - w - 18, boardCard.y + 10, w, 26};
@@ -688,16 +690,16 @@ void drawOutcomeBanner(const App& app) {
 // Marks every move blocked on the latest tick: a red frame on the destination and its cause.
 void drawBlocked(const App& app) {
     const Mission& mission = *app.mission;
-    const std::vector<TickReport>& history = mission.sim.history();
+    const vector<TickReport>& history = mission.sim.history();
     if (history.empty()) return;
     const Board& board = mission.board;
-    const float pulse = 0.5f + 0.5f * std::sin(static_cast<float>(GetTime()) * 6);
+    const float pulse = 0.5f + 0.5f * sin(static_cast<float>(GetTime()) * 6);
     for (const ActorEvent& event : history.back().events) {
         if (event.action != Action::Blocked || event.actor == Actor::Cart) continue;
         const Rectangle r = tileRect(board, *event.target);
         DrawLineEx(tileCenter(board, event.from), tileCenter(board, *event.target), 3, withAlpha(gateClosedColor, 0.7f));
         roundedOutline({r.x - 2, r.y - 2, r.width + 4, r.height + 4}, 10, 4, withAlpha(gateClosedColor, 0.55f + 0.45f * pulse));
-        const std::string tag = "BLOCKED: " + event.reason;
+        const string tag = "BLOCKED: " + event.reason;
         const float w = textWidth(tag, 12, true) + 14;
         const Rectangle box{r.x + (r.width - w) / 2, r.y + r.height - 26, w, 20};
         roundedRect(box, 6, Color{60, 20, 24, 235});
@@ -739,14 +741,14 @@ void drawSelection(const App& app) {
     const Board& board = mission.board;
     const int i = static_cast<int>(*app.selected);
     const float s = tileRect(board, Cell{0, 0}).width;
-    const float pulse = 0.5f + 0.5f * std::sin(static_cast<float>(GetTime()) * 5);
+    const float pulse = 0.5f + 0.5f * sin(static_cast<float>(GetTime()) * 5);
 
     const Rectangle home = tileRect(board, mission.sim.robot(*app.selected));
     roundedOutline({home.x - 2, home.y - 2, home.width + 4, home.height + 4}, 10, 3, withAlpha(robotColors[i], 0.6f + 0.4f * pulse));
 
-    const std::optional<Cell> hover = cellAt(board, GetMousePosition());
+    const optional<Cell> hover = cellAt(board, GetMousePosition());
     if (!hover) return;
-    const std::optional<RobotId> under = robotAt(mission.sim, *hover);
+    const optional<RobotId> under = robotAt(mission.sim, *hover);
     if (under && under != app.selected) return; // that click would select another robot
     const Rectangle target = tileRect(board, *hover);
     const auto preview = findPath(board, mission.planner.plannedEnd(*app.selected), *hover);
@@ -775,13 +777,13 @@ void drawOrders(const App& app) {
         drawText(robotName(robot), row.x + 36, row.y + 8, 16, textColor, true);
 
         // One chip per command; if they do not fit, the tail is summarised.
-        const std::vector<Command>& commands = mission.planner.commands(robot);
+        const vector<Command>& commands = mission.planner.commands(robot);
         float x = row.x + 130;
         float right = row.x + row.width - 12;
         if (app.mode != Mode::Planning) {
             // During a run the row ends with the front of the robot's queue.
             const auto next = mission.sim.nextCommand(robot);
-            const std::string label = !next ? "done" : (*next ? cellName(**next) : "Wait");
+            const string label = !next ? "done" : (*next ? cellName(**next) : "Wait");
             const float w = textWidth(label, 13, true) + 16;
             drawText("NEXT", right - w - 42, row.y + 11, 12, mutedColor, true);
             roundedRect({right - w, row.y + 7, w, 22}, 6, withAlpha(next ? accentColor : mutedColor, 0.35f));
@@ -790,10 +792,10 @@ void drawOrders(const App& app) {
         }
         if (commands.empty()) drawText("no orders: stays put", x, row.y + 9, 14, mutedColor);
         for (size_t c = 0; c < commands.size(); ++c) {
-            const std::string label = commands[c] ? cellName(*commands[c]) : "Wait";
+            const string label = commands[c] ? cellName(*commands[c]) : "Wait";
             const float w = textWidth(label, 13, true) + 16;
             if (x + w > right - 40 && c + 1 < commands.size()) {
-                drawText("+" + std::to_string(commands.size() - c), x + 4, row.y + 9, 14, mutedColor, true);
+                drawText("+" + to_string(commands.size() - c), x + 4, row.y + 9, 14, mutedColor, true);
                 break;
             }
             const Color tint = commands[c] ? robotColors[i] : mutedColor;
@@ -806,7 +808,7 @@ void drawOrders(const App& app) {
     const bool canEdit = app.selected.has_value() && app.mode == Mode::Planning;
     drawButton(waitButton, "Wait", false, canEdit);
     drawButton(clearButton, "Clear plan", false, canEdit);
-    const std::string hint = app.selected ? "Editing " + robotName(*app.selected) : "No robot selected";
+    const string hint = app.selected ? "Editing " + robotName(*app.selected) : "No robot selected";
     drawText(hint, clearButton.x + clearButton.width + 16, clearButton.y + 10, 14, mutedColor, true);
 }
 
@@ -819,11 +821,11 @@ void drawMessage(const App& app) {
     const float maxWidth = fixedButton.x - left - 24;
     const float size = 14;
 
-    std::string lines[2];
+    string lines[2];
     int line = 0;
-    std::string word;
-    const auto place = [&](const std::string& w) {
-        const std::string candidate = lines[line].empty() ? w : lines[line] + " " + w;
+    string word;
+    const auto place = [&](const string& w) {
+        const string candidate = lines[line].empty() ? w : lines[line] + " " + w;
         if (textWidth(candidate, size, true) <= maxWidth || lines[line].empty() || line == 1) {
             lines[line] = candidate;
         } else {

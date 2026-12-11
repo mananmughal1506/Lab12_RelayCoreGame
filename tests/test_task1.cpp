@@ -6,37 +6,39 @@
 
 #include "board.hpp"
 
+using namespace std;
+
 using namespace relay;
 
 namespace {
 
 int failures = 0;
 
-std::string describe(const std::optional<std::vector<Cell>>& route) {
+string describe(const optional<vector<Cell>>& route) {
     if (!route) return "rejected";
     if (route->empty()) return "(no moves)";
-    std::string text;
+    string text;
     for (Cell cell : *route) text += (text.empty() ? "" : ", ") + cellName(cell);
     return text;
 }
 
-void expectRoute(const std::string& name, const std::optional<std::vector<Cell>>& actual,
-                 const std::string& expected) {
-    const std::string got = describe(actual);
+void expectRoute(const string& name, const optional<vector<Cell>>& actual,
+                 const string& expected) {
+    const string got = describe(actual);
     const bool pass = got == expected;
     if (!pass) ++failures;
-    std::cout << (pass ? "[PASS] " : "[FAIL] ") << name << ": " << got;
-    if (!pass) std::cout << " (expected " << expected << ")";
-    std::cout << '\n';
+    cout << (pass ? "[PASS] " : "[FAIL] ") << name << ": " << got;
+    if (!pass) cout << " (expected " << expected << ")";
+    cout << '\n';
 }
 
-void expectTrue(const std::string& name, bool condition) {
+void expectTrue(const string& name, bool condition) {
     if (!condition) ++failures;
-    std::cout << (condition ? "[PASS] " : "[FAIL] ") << name << '\n';
+    cout << (condition ? "[PASS] " : "[FAIL] ") << name << '\n';
 }
 
-Cell at(const std::string& name) {
-    return Cell{std::stoi(name.substr(1)) - 1, name[0] - 'A'};
+Cell at(const string& name) {
+    return Cell{stoi(name.substr(1)) - 1, name[0] - 'A'};
 }
 
 // A 7x7 board with one sealed room, to test map size and unreachable goals.
@@ -54,7 +56,7 @@ Level sevenBySeven() {
 int main() {
     const Board training(trainingLevel());
 
-    std::cout << "Board representation\n";
+    cout << "Board representation\n";
     expectTrue("training board is 5 x 5", training.rows() == 5 && training.cols() == 5);
     expectTrue("plate, gate, switch, core, exit stored as terrain",
                training.terrainAt(at("B2")) == Terrain::Plate &&
@@ -70,7 +72,7 @@ int main() {
     expectTrue("C2 is a wall and F3 is out of bounds",
                training.isWall(at("C2")) && !training.inBounds(Cell{2, 5}));
 
-    std::cout << "\nBFS routing\n";
+    cout << "\nBFS routing\n";
     expectRoute("checkpoint A3 -> E3 through the closed gate",
                 findPath(training, at("A3"), at("E3")), "B3, C3, D3, E3");
     expectRoute("up is explored before right (A3 -> B2)",
@@ -88,7 +90,7 @@ int main() {
     expectRoute("blocked gate cuts off the core",
                 findPath(training, at("A3"), at("D3"), PathOptions{true}), "rejected");
 
-    std::cout << "\n7 x 7 board\n";
+    cout << "\n7 x 7 board\n";
     const Board seven(sevenBySeven());
     expectTrue("generated-size board is 7 x 7", seven.rows() == 7 && seven.cols() == 7);
     expectRoute("route along the ring B2 -> F6",
@@ -96,6 +98,6 @@ int main() {
     expectRoute("sealed room D4 is unreachable",
                 findPath(seven, at("B2"), at("D4")), "rejected");
 
-    std::cout << '\n' << (failures == 0 ? "All Task 1 checks passed." : "Some checks FAILED.") << '\n';
+    cout << '\n' << (failures == 0 ? "All Task 1 checks passed." : "Some checks FAILED.") << '\n';
     return failures == 0 ? 0 : 1;
 }

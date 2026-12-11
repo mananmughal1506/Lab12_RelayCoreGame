@@ -6,6 +6,8 @@
 #include "maze.hpp"
 #include "simulation.hpp"
 
+using namespace std;
+
 namespace relay {
 
 namespace {
@@ -23,8 +25,8 @@ Cell farthestTile(const GridSearch& search) {
     return best;
 }
 
-std::vector<Command> asMoves(const std::vector<Cell>& route) {
-    return std::vector<Command>(route.begin(), route.end());
+vector<Command> asMoves(const vector<Cell>& route) {
+    return vector<Command>(route.begin(), route.end());
 }
 
 } // namespace
@@ -32,10 +34,10 @@ std::vector<Command> asMoves(const std::vector<Cell>& route) {
 GenerationResult generateLevel(unsigned seed, bool forceReject) {
     GenerationResult result;
     result.seed = seed;
-    std::mt19937 rng(seed); // One engine, reused across every attempt.
+    mt19937 rng(seed); // One engine, reused across every attempt.
 
     // A separate simulation for replay trials, so the player's board is untouched.
-    std::optional<Simulation> trial;
+    optional<Simulation> trial;
     ReplayHooks hooks;
     hooks.start = [&trial](const Level& level, const Plans& plans) {
         trial.emplace(level);
@@ -51,8 +53,8 @@ GenerationResult generateLevel(unsigned seed, bool forceReject) {
     };
 
     int attempt = 0;
-    const auto reject = [&](const std::string& why) {
-        result.log.push_back("Attempt " + std::to_string(attempt) + ": " + why);
+    const auto reject = [&](const string& why) {
+        result.log.push_back("Attempt " + to_string(attempt) + ": " + why);
     };
 
     while (attempt < maxGenerationAttempts) {
@@ -64,21 +66,21 @@ GenerationResult generateLevel(unsigned seed, bool forceReject) {
         }
 
         // Runner in a random room; the farthest tile from it is a dead end.
-        std::vector<Cell> rooms;
+        vector<Cell> rooms;
         for (int row = 1; row < mazeSize; row += 2) {
             for (int col = 1; col < mazeSize; col += 2) rooms.push_back(Cell{row, col});
         }
-        std::uniform_int_distribution<size_t> pickRoom(0, rooms.size() - 1);
+        uniform_int_distribution<size_t> pickRoom(0, rooms.size() - 1);
         const Cell runner = rooms[pickRoom(rng)];
         const GridSearch fromRunner = searchGrid(maze.terrain, runner);
-        std::vector<Cell> route = fromRunner.routeTo(farthestTile(fromRunner)); // includes the start
+        vector<Cell> route = fromRunner.routeTo(farthestTile(fromRunner)); // includes the start
 
         // The dead end parks the cart; the tile before it is the exit.
         const Cell parking = route.back();
         route.pop_back();
         const int moves = static_cast<int>(route.size()) - 1;
         if (moves < 4) {
-            reject("Runner route is " + std::to_string(moves) + " moves, shorter than 4");
+            reject("Runner route is " + to_string(moves) + " moves, shorter than 4");
             continue;
         }
         const Cell exit = route.back();
@@ -91,7 +93,7 @@ GenerationResult generateLevel(unsigned seed, bool forceReject) {
             continue;
         }
 
-        const std::vector<SupportPlacement> placements = supportPlacements(gateBlocked.reachedCells(), route);
+        const vector<SupportPlacement> placements = supportPlacements(gateBlocked.reachedCells(), route);
         if (placements.empty()) {
             reject("fewer than four free tiles for the support robots");
             continue;
@@ -116,13 +118,13 @@ GenerationResult generateLevel(unsigned seed, bool forceReject) {
             }
 
             // Direct routes exclude each robot's start tile.
-            std::vector<Cell> toPlate = engineerSearch.routeTo(place.plate);
-            std::vector<Cell> toSwitch = scoutSearch.routeTo(place.switchTile);
+            vector<Cell> toPlate = engineerSearch.routeTo(place.plate);
+            vector<Cell> toSwitch = scoutSearch.routeTo(place.switchTile);
             const Plans direct{asMoves({toPlate.begin() + 1, toPlate.end()}),
                                asMoves({toSwitch.begin() + 1, toSwitch.end()}),
                                asMoves({route.begin() + 1, route.end()})};
 
-            const std::optional<WinningReplay> replay = validateReplay(level, direct, hooks);
+            const optional<WinningReplay> replay = validateReplay(level, direct, hooks);
             if (!replay || forceReject) {
                 reject(forceReject ? "replay rejected (forced)" : "no Scout delay delivers by tick 12");
                 continue;
@@ -133,8 +135,8 @@ GenerationResult generateLevel(unsigned seed, bool forceReject) {
             result.level = level;
             result.plans = replay->plans;
             result.deliveryTick = replay->deliveryTick;
-            result.message = "Seed " + std::to_string(seed) + " accepted on attempt " + std::to_string(attempt) +
-                             ", delivery on tick " + std::to_string(replay->deliveryTick);
+            result.message = "Seed " + to_string(seed) + " accepted on attempt " + to_string(attempt) +
+                             ", delivery on tick " + to_string(replay->deliveryTick);
             accepted = true;
             break;
         }
@@ -144,8 +146,8 @@ GenerationResult generateLevel(unsigned seed, bool forceReject) {
     result.success = false;
     result.attempt = attempt;
     result.level = trainingLevel();
-    result.message = "Generation failed after " + std::to_string(maxGenerationAttempts) +
-                     " attempts for seed " + std::to_string(seed) + ". Loading the fixed map instead.";
+    result.message = "Generation failed after " + to_string(maxGenerationAttempts) +
+                     " attempts for seed " + to_string(seed) + ". Loading the fixed map instead.";
     return result;
 }
 

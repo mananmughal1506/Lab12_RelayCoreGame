@@ -7,18 +7,20 @@
 
 #include "board.hpp"
 
+using namespace std;
+
 namespace relay {
 
 enum class RobotId { Engineer = 0, Scout = 1, Runner = 2 };
-inline constexpr std::array<RobotId, 3> allRobots{RobotId::Engineer, RobotId::Scout, RobotId::Runner};
+inline constexpr array<RobotId, 3> allRobots{RobotId::Engineer, RobotId::Scout, RobotId::Runner};
 
-using Command = Plans::Command; // A Cell is one Move; std::nullopt is a Wait.
+using Command = Plans::Command; // A Cell is one Move; nullopt is a Wait.
 
-std::string robotName(RobotId robot);
+string robotName(RobotId robot);
 Cell robotStart(const Level& level, RobotId robot);
-std::vector<Command>& commandsFor(Plans& plans, RobotId robot);
-const std::vector<Command>& commandsFor(const Plans& plans, RobotId robot);
-std::string commandText(const Command& command);
+vector<Command>& commandsFor(Plans& plans, RobotId robot);
+const vector<Command>& commandsFor(const Plans& plans, RobotId robot);
+string commandText(const Command& command);
 
 // The editable command lists the player builds before a run.
 class Planner {
@@ -34,7 +36,7 @@ public:
 
     // Where the robot stands after its last planned Move. Waits do not move it.
     Cell plannedEnd(RobotId robot) const;
-    const std::vector<Command>& commands(RobotId robot) const;
+    const vector<Command>& commands(RobotId robot) const;
     const Plans& plans() const { return plans_; }
     void setPlans(const Plans& plans) { plans_ = plans; }
 
@@ -56,7 +58,7 @@ public:
     size_t size(RobotId robot) const;
 
 private:
-    std::array<std::deque<Command>, 3> queues_;
+    array<deque<Command>, 3> queues_;
 };
 
 } // namespace relay

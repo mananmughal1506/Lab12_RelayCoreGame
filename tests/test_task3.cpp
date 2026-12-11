@@ -4,19 +4,21 @@
 
 #include "simulation.hpp"
 
+using namespace std;
+
 using namespace relay;
 
 namespace {
 
 int failures = 0;
 
-void expect(const std::string& name, bool condition) {
+void expect(const string& name, bool condition) {
     if (!condition) ++failures;
-    std::cout << (condition ? "[PASS] " : "[FAIL] ") << name << '\n';
+    cout << (condition ? "[PASS] " : "[FAIL] ") << name << '\n';
 }
 
-Cell at(const std::string& name) {
-    return Cell{std::stoi(name.substr(1)) - 1, name[0] - 'A'};
+Cell at(const string& name) {
+    return Cell{stoi(name.substr(1)) - 1, name[0] - 'A'};
 }
 
 } // namespace
@@ -24,12 +26,12 @@ Cell at(const std::string& name) {
 int main() {
     Simulation sim(trainingLevel());
 
-    std::cout << "Initial state\n";
+    cout << "Initial state\n";
     expect("starts at tick 0, running, gate closed",
            sim.tick() == 0 && sim.outcome() == Outcome::Running && !sim.gateOpen());
     expect("cart starts on its parking tile E4", sim.cart() == at("E4"));
 
-    std::cout << "\nReference plan, tick by tick\n";
+    cout << "\nReference plan, tick by tick\n";
     sim.start(trainingPlan());
     TickReport t1 = sim.stepTick();
     expect("tick 1: Engineer on B2 opens the gate", sim.robot(RobotId::Engineer) == at("B2") && t1.gateOpen);
@@ -46,14 +48,14 @@ int main() {
     sim.stepTick();
     expect("stepping after a win changes nothing", sim.tick() == 4 && sim.history().size() == 4);
 
-    std::cout << "\nReset\n";
+    cout << "\nReset\n";
     sim.reset();
     expect("reset restores tick 0 and the starting board",
            sim.tick() == 0 && sim.robot(RobotId::Runner) == at("A3") && !sim.coreCollected() &&
                !sim.cartFrozen() && sim.history().empty());
     expect("reset clears the queues until the next start", !sim.nextCommand(RobotId::Runner));
 
-    std::cout << "\nBlocked moves\n";
+    cout << "\nBlocked moves\n";
     Plans noGate = trainingPlan();
     noGate.engineer.clear();
     sim.start(noGate);
@@ -68,7 +70,7 @@ int main() {
     expect("unfinished run fails after tick 12", sim.outcome() == Outcome::Failed && sim.tick() == tickLimit);
 
     Plans leaveGate = trainingPlan();
-    leaveGate.engineer = {at("B2"), std::nullopt, at("A2")};
+    leaveGate.engineer = {at("B2"), nullopt, at("A2")};
     sim.start(leaveGate);
     for (int i = 0; i < 3; ++i) sim.stepTick();
     expect("a robot inside a closed gate may leave (Runner C3 -> D3 on tick 3)",
@@ -81,7 +83,7 @@ int main() {
     expect("occupied square blocks entry (Engineer into Runner at A3)",
            occupied.events[0].action == Action::Blocked && occupied.events[0].reason == "Runner");
 
-    std::cout << "\nCart\n";
+    cout << "\nCart\n";
     Plans noScout = trainingPlan();
     noScout.scout.clear();
     sim.start(noScout);
@@ -90,10 +92,10 @@ int main() {
     sim.stepTick();
     expect("and back to parking on tick 2", sim.cart() == at("E4"));
 
-    std::cout << "\nTrace output for the reference plan\n";
+    cout << "\nTrace output for the reference plan\n";
     sim.start(trainingPlan());
-    while (!sim.finished()) std::cout << formatReport(sim.stepTick());
+    while (!sim.finished()) cout << formatReport(sim.stepTick());
 
-    std::cout << '\n' << (failures == 0 ? "All Task 3 checks passed." : "Some checks FAILED.") << '\n';
+    cout << '\n' << (failures == 0 ? "All Task 3 checks passed." : "Some checks FAILED.") << '\n';
     return failures == 0 ? 0 : 1;
 }

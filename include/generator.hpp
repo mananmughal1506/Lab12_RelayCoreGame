@@ -5,6 +5,8 @@
 
 #include "plan.hpp"
 
+using namespace std;
+
 namespace relay {
 
 inline constexpr int maxGenerationAttempts = 100;
@@ -16,8 +18,8 @@ struct GenerationResult {
     Level level;          // The generated level, or the fixed training map on failure.
     Plans plans;          // The winning replay's plans (with Scout waits), empty on failure.
     int deliveryTick = 0; // Tick on which the winning replay delivered.
-    std::string message;
-    std::vector<std::string> log; // One line per rejected attempt, for the console.
+    string message;
+    vector<string> log; // One line per rejected attempt, for the console.
 };
 
 // Generates a 7 x 7 mission from one seeded engine, retrying failed placements

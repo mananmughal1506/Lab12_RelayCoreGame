@@ -5,27 +5,29 @@
 
 #include "plan.hpp"
 
+using namespace std;
+
 using namespace relay;
 
 namespace {
 
 int failures = 0;
 
-void expect(const std::string& name, bool condition, const std::string& detail = "") {
+void expect(const string& name, bool condition, const string& detail = "") {
     if (!condition) ++failures;
-    std::cout << (condition ? "[PASS] " : "[FAIL] ") << name;
-    if (!detail.empty()) std::cout << ": " << detail;
-    std::cout << '\n';
+    cout << (condition ? "[PASS] " : "[FAIL] ") << name;
+    if (!detail.empty()) cout << ": " << detail;
+    cout << '\n';
 }
 
-std::string listText(const std::vector<Command>& list) {
-    std::string text;
+string listText(const vector<Command>& list) {
+    string text;
     for (const Command& command : list) text += (text.empty() ? "" : ", ") + commandText(command);
     return text.empty() ? "(empty)" : text;
 }
 
-Cell at(const std::string& name) {
-    return Cell{std::stoi(name.substr(1)) - 1, name[0] - 'A'};
+Cell at(const string& name) {
+    return Cell{stoi(name.substr(1)) - 1, name[0] - 'A'};
 }
 
 } // namespace
@@ -33,7 +35,7 @@ Cell at(const std::string& name) {
 int main() {
     const Board board(trainingLevel());
 
-    std::cout << "Editable command lists\n";
+    cout << "Editable command lists\n";
     Planner planner(board);
     expect("Engineer starts with no commands at A2",
            planner.commands(RobotId::Engineer).empty() && planner.plannedEnd(RobotId::Engineer) == at("A2"));
@@ -43,12 +45,12 @@ int main() {
     planner.appendWait(RobotId::Engineer);
     expect("waits keep the planned endpoint at B2", planner.plannedEnd(RobotId::Engineer) == at("B2"));
     planner.appendRoute(RobotId::Engineer, at("A2"));
-    const std::string engineer = listText(planner.commands(RobotId::Engineer));
+    const string engineer = listText(planner.commands(RobotId::Engineer));
     expect("Engineer plan B2, Wait, Wait, A2", engineer == "Move B2, Wait, Wait, Move A2", engineer);
 
     planner.appendRoute(RobotId::Runner, at("B3"));
     planner.appendRoute(RobotId::Runner, at("E3"));
-    const std::string runner = listText(planner.commands(RobotId::Runner));
+    const string runner = listText(planner.commands(RobotId::Runner));
     expect("second route appends from the last planned position",
            runner == "Move B3, Move C3, Move D3, Move E3", runner);
 
@@ -69,7 +71,7 @@ int main() {
                !planner.commands(RobotId::Engineer).empty());
     expect("cleared robot plans again from its start", planner.plannedEnd(RobotId::Scout) == at("A4"));
 
-    std::cout << "\nFIFO queues\n";
+    cout << "\nFIFO queues\n";
     planner.appendRoute(RobotId::Scout, at("B4"));
     CommandQueues queues(planner.plans());
     expect("queues copy each list", queues.size(RobotId::Engineer) == 4 && queues.size(RobotId::Scout) == 1 &&
@@ -85,6 +87,6 @@ int main() {
     expect("rebuilding restores the full queues",
            rebuilt.size(RobotId::Engineer) == 4 && rebuilt.size(RobotId::Scout) == 1);
 
-    std::cout << '\n' << (failures == 0 ? "All Task 2 checks passed." : "Some checks FAILED.") << '\n';
+    cout << '\n' << (failures == 0 ? "All Task 2 checks passed." : "Some checks FAILED.") << '\n';
     return failures == 0 ? 0 : 1;
 }

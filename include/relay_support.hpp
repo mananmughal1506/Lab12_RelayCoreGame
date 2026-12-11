@@ -6,6 +6,8 @@
 #include <string>
 #include <vector>
 
+using namespace std;
+
 namespace relay {
 
 inline constexpr int tickLimit = 12;
@@ -20,7 +22,7 @@ inline bool operator==(Cell a, Cell b) {
 }
 
 struct Level {
-    std::vector<std::string> terrain; // '#' is a wall, '.' is walkable.
+    vector<string> terrain; // '#' is a wall, '.' is walkable.
     Cell engineer;
     Cell scout;
     Cell runner;
@@ -40,11 +42,11 @@ struct SupportPlacement {
 };
 
 struct Plans {
-    // A destination is a Move. std::nullopt is a one-tick Wait.
-    using Command = std::optional<Cell>;
-    std::vector<Command> engineer;
-    std::vector<Command> scout;
-    std::vector<Command> runner;
+    // A destination is a Move. nullopt is a one-tick Wait.
+    using Command = optional<Cell>;
+    vector<Command> engineer;
+    vector<Command> scout;
+    vector<Command> runner;
 };
 
 Level trainingLevel();
@@ -52,14 +54,14 @@ Plans trainingPlan();
 
 // Supply the floor tiles reachable with the gate blocked.
 // runnerRoute includes the Runner start and exit.
-std::vector<SupportPlacement> supportPlacements(
-    const std::vector<Cell>& reachable, const std::vector<Cell>& runnerRoute);
+vector<SupportPlacement> supportPlacements(
+    const vector<Cell>& reachable, const vector<Cell>& runnerRoute);
 
 enum class ReplayResult { Running, Delivered, Failed };
 
 struct ReplayHooks {
-    std::function<void(const Level&, const Plans&)> start;
-    std::function<ReplayResult()> step;
+    function<void(const Level&, const Plans&)> start;
+    function<ReplayResult()> step;
 };
 
 struct WinningReplay {
@@ -69,7 +71,7 @@ struct WinningReplay {
 
 // Routes exclude each robot's start and include its objective.
 // The Runner route must pass through the core before ending at the exit.
-std::optional<WinningReplay> validateReplay(
+optional<WinningReplay> validateReplay(
     const Level& level, const Plans& directRoutes, const ReplayHooks& replay);
 
 } // namespace relay
