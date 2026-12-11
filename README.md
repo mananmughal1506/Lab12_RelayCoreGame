@@ -1,65 +1,65 @@
-# Core Relay Starter
+# Core Relay
 
-CS-250 Data Structures and Algorithms
+CS-250 Data Structures and Algorithms, Lab 12 (group work).
 
-The starter opens a raylib window with a single line of text. Use that launch to check the lab PC setup, then follow the Raylib warm-up in the manual.
+| Member | GitHub | Tasks |
+|---|---|---|
+| Abdul Manan Zaheer | mananmughal1506 | 1, 2, 3, 4, 7, 8 |
+| Mahad Mukhtar | mahadmady52-cmd | 5, 6, 9, 10 |
 
-## Build and run
+Three robots share one board. The Engineer holds a pressure plate to open the gate, the Scout freezes the cart at a
+switch, and the Runner carries the power core to the exit. The player plans every robot's moves with the mouse, then
+runs the plan tick by tick. The core must be delivered by tick 12.
 
-Use CMake 3.16 or newer, a C++17 toolchain, and either raylib installed with its CMake package or a local unpacked raylib source tree. On Windows, Visual Studio with the Desktop development with C++ workload provides the compiler. Run these commands in the extracted project folder.
+- **BFS** plans shortest routes (neighbor order up, right, down, left).
+- **FIFO queues** hold each robot's commands. A blocked Move stays at the front and is retried.
+- **Iterative DFS** with an explicit stack carves seeded 7 x 7 mazes for generated levels.
 
-```sh
-cmake -S . -B build
-cmake --build build --config Debug
-```
+## Build
 
-With a Visual Studio generator, run `build\Debug\core_relay.exe`. With a single-configuration generator, run `build/core_relay` or `build\core_relay.exe` on Windows.
-
-If the raylib package is installed outside CMake's search paths, configure with `-DCMAKE_PREFIX_PATH="C:/path/to/raylib/install"`. If you have unpacked the raylib source, configure with `-DRELAY_RAYLIB_SOURCE_DIR="C:/path/to/raylib"` instead. Use a fresh build folder when changing the compiler or dependency location. The starter uses local dependencies, so the lab PCs can build offline after raylib and the compiler are in place.
-
-### Windows example with Visual Studio 2022
-
-Install CMake and Visual Studio 2022 or its Build Tools with the **Desktop development with C++** workload. Download and extract the raylib 5.5 source archive. The raylib path in the command must point to the folder containing its top-level `CMakeLists.txt`.
-
-In PowerShell, open the extracted starter folder (the one containing the starter's `CMakeLists.txt`). Replace the example raylib path with your own.
+Requirements: CMake 3.16 or newer, Visual Studio 2022 (or its Build Tools) with **Desktop development with C++**,
+and the raylib 5.5 source extracted somewhere on disk. In PowerShell, from this folder:
 
 ```powershell
 cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DRELAY_RAYLIB_SOURCE_DIR="C:/Libraries/raylib-5.5"
 cmake --build build --config Debug
-.\build\Debug\core_relay.exe
+ctest --test-dir build -C Debug
 ```
 
-The setup check is a window titled **Core Relay Starter**. Start the manual's raylib warm-up once that window opens.
+To build only the console programs without raylib, configure a separate folder with `-DRELAY_BUILD_WINDOW=OFF`.
 
-To compile just the instructor helpers without a raylib installation, configure a separate build folder with `cmake -S . -B build-core -DRELAY_BUILD_WINDOW=OFF` and build it with `cmake --build build-core`.
+## Programs
 
-[Official raylib releases](https://github.com/raysan5/raylib/releases) · [Raylib examples](https://www.raylib.com/examples.html)
-
-## Provided files
-
-| File | Purpose |
+| Program | Purpose |
 |---|---|
-| `src/main.cpp` | Minimal raylib window and frame loop |
-| `include/relay_support.hpp` | Shared types and helper declarations |
-| `src/relay_support.cpp` | Training-map data, reference plan, support placement and replay validation |
+| `build\Debug\core_relay.exe` | The game window |
+| `build\Debug\relay_tests.exe` | Task 1 checks: board layers and BFS |
+| `build\Debug\task2_tests.exe` | Task 2 checks: plan editing and FIFO queues |
+| `build\Debug\task3_tests.exe` | Task 3 checks: tick order and tile rules |
+| `build\Debug\mission_trace.exe` | Task 4: successful, broken and repaired mission traces |
+| `build\Debug\maze_check.exe 2026` | Task 5: seeded DFS maze and its checks |
+| `build\Debug\generate_level.exe 2026` | Task 6: objective placement and winning replay (add `--force-reject` to test the fallback) |
 
-The project leaves the practice grid, click handling, playback controls, BFS, command queues, tick simulation, and DFS maze generation to you. Keep simulation code independent of raylib so the console checks and the window can both call your implementation.
+## Playing
 
-## Training data
+1. **Fixed map** loads the 5 x 5 training map. **Generate 7 x 7 map** builds a level from the seed field.
+2. Click a robot, then click a destination to append a BFS route. **Wait** (or W) adds an idle tick and
+   **Clear plan** empties the selected robot's list.
+3. **Run** / **Pause** (Space), **Step** (N) and **Reset** (R) control playback at one tick per 0.5 s.
+   Plans can only be edited before a run or after Reset.
+4. A blocked move is framed in red with its cause, and the recent events list shows each tick.
+   **Broken plan** (fixed map) and **Replay plan** (generated map) load ready-made plans.
 
-`trainingLevel()` and `trainingPlan()` return fresh copies. Coordinates are zero-based. The manual's A3 is `Cell{2, 0}`.
+## Layout
 
-| Tick | Engineer | Scout and cart | Runner |
-|---|---|---|---|
-| 1 | Moves to B2 and opens gate | Scout reaches B4 and freezes cart at E4 | Moves to B3 |
-| 2 | Waits on B2 | Cart stays at E4 | Enters C3 |
-| 3 | Waits on B2 | Cart stays at E4 | Collects core at D3 |
-| 4 | Returns to A2 | Cart stays at E4 | Delivers at E3 |
-
-## Connect the helpers in Task 6
-
-1. Use your BFS to collect floor positions reachable from the Runner with the gate blocked. Pass those positions and the entire Runner route, including the start and exit, to `supportPlacements()`.
-2. Try the returned placements in order. Each puts four distinct support positions off the Runner's route. Use your BFS with the gate blocked to plan Engineer-to-plate and Scout-to-switch routes. Skip any placement missing a route. The helper returns placement candidates in a fixed order for repeatable results.
-3. For a placement with valid paths, form a `Plans` value from the three direct routes. Each route excludes its starting tile. Leave the Engineer's queue empty once it reaches the plate so it holds that position.
-4. Pass the level, direct plans, and your `ReplayHooks` to `validateReplay()`. Your `start` callback creates fresh simulation state and copies the supplied commands into its queues. Your `step` callback executes one tick and reports Running, Delivered, or Failed. Use a separate simulation instance for these trials so the player’s board stays untouched.
-5. The helper tries Scout delays from 0 through 11. It returns the first winning plan and delivery tick, or an empty result. Try the next placement after a rejected replay. If all placements fail, the generator can try the next maze.
+| Path | Contents |
+|---|---|
+| `include/board.hpp`, `src/board.cpp` | Terrain layer and BFS `findPath` |
+| `include/plan.hpp`, `src/plan.cpp` | Editable plans and FIFO command queues |
+| `include/simulation.hpp`, `src/simulation.cpp` | `stepTick`, tile rules and the console trace |
+| `include/maze.hpp`, `src/maze.cpp` | Seeded iterative DFS maze |
+| `include/generator.hpp`, `src/generator.cpp` | Objective placement and replay validation |
+| `include/relay_support.hpp`, `src/relay_support.cpp` | Instructor helpers (training map, placements, replay) |
+| `src/main.cpp` | raylib interface |
+| `tests/`, `tools/` | Console checks and evidence programs |
+| `docs/` | Task 4 trace and notes, Task 10 playtest record |
